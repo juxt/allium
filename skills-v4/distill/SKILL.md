@@ -1,0 +1,62 @@
+---
+name: distill-v4
+description: "Distil an Allium v4 specification from existing code. Use to reverse-engineer a v4 spec from an implementation, capture what a codebase does in v4 terms, or document behaviour as v4 invariants/axioms. Uses the v4 CLI (allium check/analyse) in a loop to validate the spec and make it conform to the code."
+---
+
+# Distillation (v4)
+
+Extract a v4 specification from existing code. Code tells you *how*; the spec captures *what*
+must always hold and *why* it matters. The discipline is to separate the load-bearing
+behaviours — the invariants a change must never break — from incidental implementation
+detail, and to state them precisely enough that the v4 checker can work with them.
+
+Read the v4 language reference (`../allium/references/language-reference-v4.md`) for syntax:
+`component`, `entity`, `observable state`, `action … requires … ensures …`, and the
+role-tagged predicates `invariant` / `axiom` / `requirement`. v4 is strongest at constraints
+and invariants; that is what to distil.
+
+## Scope first
+
+Name the subset of the codebase you are specifying and what you deliberately exclude
+(infrastructure, logging, legacy paths). For any code path, ask "if we rebuilt this from
+scratch, would this be in the requirements?" — yes goes in the spec, no does not. Record scope
+as comments at the top of the spec.
+
+## The loop — distil, check, conform
+
+Do NOT hand in a spec you have not run through the checker. Each cycle:
+
+1. **Distil** the salient behaviours into `observable state` plus `invariant` items (a
+   property that must always hold) or `axiom` items (a background truth the code relies on).
+   Prefer the smallest set of load-bearing invariants; the rest of the code is machinery
+   serving them.
+
+2. **Check.** Run `allium check <spec>` and fix every error — undeclared names, malformed
+   predicates, bad structure. Then run `allium analyse <spec>`: if it reports the invariants
+   CONTRADICTORY (with a minimal core), you have mis-stated a behaviour — two of your
+   invariants cannot both hold, which the real code does; reconcile against the code.
+
+3. **Conform.** Re-read the code and ask, for each invariant, does the code actually enforce
+   it, and is any load-bearing behaviour still missing? Add what is missing; correct what is
+   wrong. Loop until the spec both checks clean and faithfully mirrors the code — usually a
+   few iterations.
+
+## Park what you cannot pin
+
+Running non-interactively (no user to ask), do not guess an unconfirmed judgement — whether a
+behaviour is intended or accidental, an actor's identity, a scope boundary. Write it as an
+`-- OPEN: <question>` line rather than inventing an answer, and list the parked questions at
+the end.
+
+## Honesty about the language
+
+If a behaviour is real and load-bearing but v4 cannot state it cleanly — an arithmetic or
+temporal property the constructs do not carry elegantly — say so explicitly as an
+`-- OPEN: v4 cannot express <behaviour> cleanly: <why>` line rather than forcing an awkward
+encoding. Those are the most useful findings: they show where the language must grow.
+
+## Done
+
+- Every load-bearing behaviour is a checked invariant/axiom, or an explicit OPEN line.
+- `allium check` is clean and `allium analyse` reports the invariants jointly satisfiable.
+- Each invariant traces to code that enforces it; nothing load-bearing is silently dropped.
