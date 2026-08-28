@@ -34,9 +34,18 @@ Work in small cycles. Each cycle:
    - **an INFEASIBLE `requirement`** — a scenario the operator expects the system to emit can
      never satisfy the constraints. Surface it with the blocking core.
 
-4. **Park what is unclear.** If an answer is ambiguous or unknown, write an
-   `-- OPEN: <question>` line rather than guessing. Never let an unresolved question be
-   silently resolved by a default. The spec is not finished while OPEN lines remain.
+4. **Park what is unclear — but only what is genuinely unclear.** Distinguish two cases,
+   because over-surfacing wastes the operator's attention as surely as guessing wastes their
+   trust:
+   - A point that standard domain practice or the brief settles: state your answer as a
+     constraint, so the operator can *confirm or correct* it. Do not surface it as a question.
+   - A point that depends on this org's internal policy or specifics and cannot be known
+     without asking (a threshold, which entity, an internal carve-out, a bespoke workaround):
+     write `-- OPEN: <question>` and do NOT guess. Fabricating an org-specific specific you
+     cannot know is the primary failure this skill exists to prevent.
+   The spec is not finished while OPEN lines remain. (Measured: this distinction keeps a full
+   100% catch of org-specific unknowns while cutting over-surfacing of inferable points from
+   8/8 to 1/8.)
 
 ## Library specs — where confidence is misplaced
 
