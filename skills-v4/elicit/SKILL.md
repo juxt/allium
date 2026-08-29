@@ -22,10 +22,12 @@ Work in small cycles. Each cycle:
    every question and its answer as a comment block at the top of the spec, so the record
    of decisions is durable and reviewable.
 
-2. **Capture the answer as a constraint.** Turn each firm answer into an `observable state`
-   plus an `invariant` or `axiom`. A rule the operator states as always-true is an
-   `invariant`; a fact about a third-party system is an `axiom` (see library specs below).
-   A report/output shape the system must be able to produce is a `requirement`.
+2. **Capture the answer as a constraint — faithfully.** Turn each firm answer into an
+   `observable state` plus an `invariant` or `axiom`. A rule the operator states as always-true
+   is an `invariant`; a fact about a third-party system is an `axiom` (see library specs below).
+   A report/output shape the system must be able to produce is a `requirement`. The encoding is
+   where a model quietly defeats the whole point, so follow the rules under "Encode so the spec
+   can bite" below without exception.
 
 3. **Check before you continue.** Run `allium analyse <spec>`. Two outcomes must stop you:
    - **`CONTRADICTORY`** — the answers captured so far cannot all hold. Do NOT pick one and
@@ -47,6 +49,35 @@ Work in small cycles. Each cycle:
    100% catch of org-specific unknowns while cutting over-surfacing of inferable points from
    8/8 to 1/8.)
 
+## Encode so the spec can bite
+
+A checker can only catch a conflict that survives encoding. A capable model, handed two answers
+that pull against each other, will unconsciously smooth them into a consistent spec, and then
+`allium analyse` has nothing to find. That is the central failure mode of this whole process, and
+these rules exist to stop it. A spec that forbids nothing has passed vacuously and is worthless.
+
+- **Never reconcile. Encode each answer literally.** If two answers seem to conflict, do NOT
+  invent a reading, scope, or special case that makes them agree (e.g. treating a stated
+  "one-off fee" as merely the first month of a stated "recurring fee"). Encode both exactly as
+  said, in the same terms, and let `analyse` judge. If you catch yourself harmonising two
+  answers, stop: that is a conflict to take back to the operator, not to encode away.
+- **One predicate per concept.** Model each real thing once. Do not split a single concept into
+  several independent flags (a "fee is charged" flag and a separate "fee affects the balance"
+  flag), because the loophole between them dissolves the very contradiction you need to surface.
+  If two answers talk about the same thing, they must constrain the same state.
+- **Quantify and share the subject.** Write `every x :: ...`; never leave a free variable. When
+  several rules constrain the same entity, quantify them over the same subject so their
+  constraints compose on one instance rather than floating apart.
+- **Assert that the constrained case is reachable.** A guarded rule ("when a fee applies, it must
+  be at most 10") can pass vacuously if the guard can never hold. For every guarded rule, also
+  state that its guard *can* occur, as a `requirement`. Then `analyse` will report "holds only
+  VACUOUSLY" when an answer set is satisfiable only by the guarded case never happening — which is
+  a hidden conflict, exactly like the operator who caps a fee below the minimum they also set.
+- **Write thresholds in the quantity's own terms.** A money cap is compared to a money amount, a
+  day count to days. A literal takes the dimension of what it is compared with, so `fee <= 10` is
+  ten of whatever `fee` is; do not model a currency amount as a bare number in a way that mixes
+  dimensions.
+
 ## Library specs — where confidence is misplaced
 
 When the system integrates a third-party component, import or paste that component's contract
@@ -61,7 +92,12 @@ flawed made explicit before code exists.
 
 - Every firm decision is captured as a checked constraint, with its originating question
   recorded.
-- `allium analyse` reports the rule set jointly satisfiable and every requirement feasible.
+- `allium analyse` reports the rule set jointly satisfiable and every requirement feasible, and
+  reports NO invariant holding only VACUOUSLY. A vacuity report is a conflict to resolve with the
+  operator, not a pass.
+- The spec bites: at least one plausible wrong scenario is rejected (a requirement shown
+  infeasible, or an invariant a bad value would violate). A clean `analyse` on a spec that forbids
+  nothing is a green light on nothing.
 - No `-- OPEN:` lines remain, or the ones that do are explicitly accepted by the operator as
   out of scope.
 - No contradiction was resolved silently; each was taken back to the operator with the core.
@@ -70,6 +106,9 @@ flawed made explicit before code exists.
 
 - Producing a complete-looking spec without running `allium analyse`.
 - Resolving two conflicting answers by choosing one without asking.
+- Reconciling two conflicting answers by inventing a reading that makes them agree.
+- Splitting one concept into separate flags so a contradiction slips through the gap.
+- Guarding every rule so the spec is satisfiable only when nothing ever happens (vacuous green).
 - Filling an unknown with a plausible default instead of an `-- OPEN:` line.
 - Accepting an integration as fine because the operator is confident, without checking the
   design's requirements against the library's axioms.
