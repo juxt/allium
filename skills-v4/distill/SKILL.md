@@ -41,6 +41,19 @@ Do NOT hand in a spec you have not run through the checker. Each cycle:
    wrong. Loop until the spec both checks clean and faithfully mirrors the code — usually a
    few iterations.
 
+4. **Validate against runtime, not just by reading.** Reading is where over-claims and blind
+   spots hide; two mechanical checks catch them. **Faithfulness:** drive the real code over a
+   grid of inputs, record execution traces, and run each invariant against them
+   (`allium monitor-schedule <spec> <trace>`). An invariant that fails on real output is an
+   *over-claim* — you asserted something stronger than the code does (e.g. "every instalment is
+   equal" when the last one differs). The monitor names it with an exact residual. Note any
+   invariant the monitor cannot evaluate (a `given` absent from the trace): unmonitorable
+   invariants give false comfort. **Completeness:** perturb the recorded outputs in several
+   *kinds* of behaviour break (corrupt an inter-period link, flip a monotonicity, break a
+   conservation sum) and re-run the monitor. A break the spec does not detect is a *blind spot* —
+   a behaviour the spec does not constrain. Report the detection rate and list the blind spots;
+   they are what the spec does not cover, and what a reader must not assume it does.
+
 ## Park what you cannot pin
 
 Running non-interactively (no user to ask), do not guess an unconfirmed judgement — whether a
@@ -55,8 +68,31 @@ temporal property the constructs do not carry elegantly — say so explicitly as
 `-- OPEN: v4 cannot express <behaviour> cleanly: <why>` line rather than forcing an awkward
 encoding. Those are the most useful findings: they show where the language must grow.
 
+## The spec is a partial floor, not a ceiling
+
+A distilled spec is always incomplete — it captures the load-bearing behaviours, not every
+correctness property. State this at the top of the spec, verbatim, so nothing downstream reads
+more assurance into it than it carries:
+
+```
+-- This spec is a PARTIAL FLOOR. A change that satisfies every invariant here is NOT thereby
+-- proven safe. It constrains only the behaviours listed; anything outside them (idempotency,
+-- account correctness, negative/edge inputs, concurrency, absolute values) is unconstrained and
+-- must be judged independently. Known blind spots from validation: <list, or "none recorded">.
+```
+
+This is not boilerplate. A reviewer or agent given a spec treats "does not violate the spec" as
+"safe" unless told otherwise, and will *notice* an out-of-scope bug yet wave it through as "out of
+scope". The floor framing flips that: it makes the real risk block the change instead of the spec
+excusing it, without making the reviewer timid about genuinely safe refactors. Carry the blind
+spots from step 4 into the header so the floor is honest about where it is thin.
+
 ## Done
 
 - Every load-bearing behaviour is a checked invariant/axiom, or an explicit OPEN line.
 - `allium check` is clean and `allium analyse` reports the invariants jointly satisfiable.
 - Each invariant traces to code that enforces it; nothing load-bearing is silently dropped.
+- Faithfulness validated: every monitorable invariant holds on real execution traces (over-claims
+  removed); unmonitorable invariants flagged.
+- Completeness probed with a mutation battery; detection rate and blind spots recorded.
+- The partial-floor header is present, with the measured blind spots listed.
