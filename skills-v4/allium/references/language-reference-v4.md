@@ -85,3 +85,7 @@ does not reliably override that framing. Present the spec with the floor instruc
 reverses — the real risk blocks the change — without making the reviewer timid about genuinely safe
 refactors. Where a spec has been validated (distil step 4), carry its measured blind spots into the
 instruction so the reviewer knows exactly where the floor is thin.
+
+`if <cond> then <a> else <b>` is a conditional VALUE (tiered rates, grace conditionals): `rate = (if bal > 10000 then 5 else 10)`. min/max and if/then/else are evaluated by the monitor at runtime; they are nonlinear so static `analyse` skips them.
+
+round(x, n) rounds to n decimals (bankers/half-even) so a spec can assert an exact interest/fee value. Limit: the runtime monitor uses f64, so exact decimal tie-breaking may differ from BigDecimal; non-tie cases are exact.
