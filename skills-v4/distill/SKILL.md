@@ -31,6 +31,24 @@ Do NOT hand in a spec you have not run through the checker. Each cycle:
    Prefer the smallest set of load-bearing invariants; the rest of the code is machinery
    serving them.
 
+   **Write ABSOLUTE invariants, not only relational ones.** A spec built only from relations
+   *between outputs* (`principal = emi - interest`, balances roll forward, sums conserve) is
+   BLIND to value errors that keep the structure self-consistent: measured on 144 real loan
+   traces, a relational-only spec caught 0/144 wrong-interest mutants, while the same spec plus
+   one absolute invariant `interest(p) = rate_factor(p) * outstanding_start(p)` caught 144/144.
+   So wherever the code computes an output from an input by a rule (interest from a rate, a fee
+   from a base, a total from a rate and term), pin it with a `given` reference definition and an
+   invariant that ties the output to that input — `given monthly means rate / 1200`,
+   `invariant interest_law means every p :: interest(p) = monthly * outstanding_start(p)`. The
+   `/` division operator and `given k means <expr>` reference constants exist for exactly this.
+   Relational invariants catch omitted/mismatched parts; absolute invariants catch wrong values.
+   A gate needs both.
+
+   For those absolute invariants to be checkable, the trace the monitor runs on MUST carry the
+   reference INPUTS (the rate, the base). Note in the spec which inputs the monitor needs; an
+   invariant referencing a `given` that is absent from the trace is silently skipped — false
+   comfort. Emitting the input is part of making the spec a working gate.
+
 2. **Check.** Run `allium check <spec>` and fix every error — undeclared names, malformed
    predicates, bad structure. Then run `allium analyse <spec>`: if it reports the invariants
    CONTRADICTORY (with a minimal core), you have mis-stated a behaviour — two of your
