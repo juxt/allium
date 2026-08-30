@@ -68,3 +68,20 @@ feasibility, case-splits and runtime invariants. Every file begins with `-- alli
 feasible. Add a second axiom `no_lei means not has_ccp_lei(r)` and the requirement becomes
 INFEASIBLE, blocked by `cleared_needs_lei` and `no_lei` — the contradiction surfaced, not
 silently resolved.
+
+## Consuming a spec: it is a partial floor, not a ceiling
+
+A v4 spec constrains only the behaviours it names. It is always incomplete, so satisfying every
+invariant does NOT prove a change correct — idempotency, account correctness, edge/negative inputs,
+concurrency and absolute values are typically unconstrained. Any agent that uses a spec to review,
+guide or generate code MUST be instructed, in its own prompt, to treat the spec as a floor: a change
+must not violate it, AND the agent must independently flag any correctness, safety or data-integrity
+risk the spec does not mention. "Does not violate the spec" is not "safe".
+
+This instruction has to live in the CONSUMING agent's prompt, not merely as a header comment in the
+spec. A reviewer whose prompt frames the spec as the gate ("a change must not violate this") will
+*notice* an out-of-scope bug and still wave it through as "out of scope"; a passive partiality header
+does not reliably override that framing. Present the spec with the floor instruction and the effect
+reverses — the real risk blocks the change — without making the reviewer timid about genuinely safe
+refactors. Where a spec has been validated (distil step 4), carry its measured blind spots into the
+instruction so the reviewer knows exactly where the floor is thin.
