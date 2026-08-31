@@ -75,15 +75,23 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     infeasible requirement reports the **blocking core** of axioms.
   - **case-split**: are an entity's action guards disjoint and exhaustive? Overlaps name the
     clashing actions; gaps give a witness.
-  - **preservation** (inductive invariants): does each `action` maintain each boolean `invariant`?
-    For an action that `ensures` a state change without a guard, it reports `action X can break
-    invariant Y` with a witness pre-state — the missing-guard bug (e.g. `capture` without
-    `requires authed(t)` breaking `captured(t) implies authed(t)`). A state observable written by the
-    action (bare, outside `old`, in `ensures`) is the post value; everything else is framed unchanged.
-    Boolean fragment only (arithmetic/quantified invariants are skipped, not covered); one-step
-    inductive, so a flagged action that only breaks the invariant from an unreachable state means the
-    invariant is true but not inductive — strengthen it. This catches a class of bug that has no
-    execution trace, so `monitor` cannot reach it.
+  - **preservation** (inductive invariants): does each `action` maintain each `invariant`? For an action
+    that `ensures` a state change without an adequate guard, it reports `action X can break invariant Y`
+    with a witness pre-state AND a suggested fix (`To fix, guard it: requires …`, the weakest
+    precondition). It checks the whole invariant *conjunction* as the pre-state (so an invariant that is
+    only inductive given the others is not spuriously flagged), covers plain and single-variable
+    `every p ::`/`no p ::` invariants, and both fragments: the **boolean** fragment via SAT and, for
+    numeric state (e.g. `withdraw` breaking `balance >= 0`), the **linear-arithmetic** fragment via the
+    simplex. When `init` is present and every action preserves an invariant, it reports the positive
+    result `invariant Y is INDUCTIVE` (established by init + preserved by all actions ⇒ holds in every
+    reachable state — a genuine safety proof). It also flags an `init` that does not establish an
+    invariant. This whole class of bug has no execution trace, so `monitor` cannot reach it.
+  - **bmc** (bounded model checking): for a boolean state machine, does any execution from `init` reach a
+    state violating an invariant? Reports `invariant Y is REACHABLY VIOLATED in k step(s)` with the
+    minimal action-sequence counterexample (`init -> authorize -> void -> capture`). Complements
+    preservation: induction *proves* safety, BMC *witnesses* a reachable bug. Bounded (≤6 steps) and
+    restricted to literal-effect actions with a fully-pinned `init`; silence means no counterexample
+    within the bound, not a proof (the inductive result is the proof).
 - `allium monitor <file> <trace>` — evaluate the invariants over an execution trace (point,
   past-temporal via `old`, and relational/quantified), reporting violations with a witness.
   - Trace lines are `entity=<id> field=value …` (bools as `T`/`F` or `1`/`0`); period traces use
