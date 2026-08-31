@@ -36,7 +36,27 @@ feasibility, case-splits and runtime invariants. Every file begins with `-- alli
 - Comparison: `=`, `<>`, `<`, `>`, `<=`, `>=`, `in`.
 - Quantifiers: `every x :: <body>`, `some x :: <body>`, `no x :: <body>`, `exists x :: <body>`
   (an optional `: T` types the variable: `every x : Report :: …`).
-- Application: `pred(x)`. Past state in an invariant: `old(pred(x))`.
+- Application: `pred(x)`. Past state in an invariant: `old(pred(x))`. Field/attribute of an
+  entity or period: `field(p)`, also writable as `p.field`.
+- Reference definitions: `given k means <expr>` binds a name to a value or function derived from
+  inputs; `let k = <expr>` is accepted as an alias for the same thing. Use these for input-anchored
+  constants (`let f = annual_rate_pct / 1200`) so invariants tie behaviour to inputs, not to itself.
+
+## Write canonical v4, not the look-alike dialect
+
+A model distilling a spec tends to reach for a colon-block, OCaml-flavoured dialect. v4 uses
+keyword-delimited bodies. Translate as you write:
+
+| you may reach for                     | write instead                                  |
+|---------------------------------------|------------------------------------------------|
+| `invariant name:` then body on a line | `invariant name means <body>` (one clause)     |
+| `each p in schedule: <body>`          | `every p :: <body>`                            |
+| `each p where COND: <body>`           | `every p :: COND implies <body>`               |
+| `a ^ b` (power)                       | expand the product, or bind a `let`; no `^`    |
+| `p.field` / `field(p)`                | either; both parse                             |
+| `let f = e` / `x == y`                | either; both parse (`==` = `=`, `let` = given) |
+
+The check-fix loop will catch the rest, but starting canonical means fewer rounds.
 
 ## The CLI (what makes v4 worth using)
 
