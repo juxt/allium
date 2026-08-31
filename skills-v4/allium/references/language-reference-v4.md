@@ -79,6 +79,12 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
   past-temporal via `old`, and relational/quantified), reporting violations with a witness.
   - Trace lines are `entity=<id> field=value …` (bools as `T`/`F` or `1`/`0`); period traces use
     `period=<i> …` and end with a `given …` line. Numeric/schedule specs use `monitor-schedule`.
+  - **Emit derived reference inputs at full precision, not display precision.** An absolute invariant
+    like `interest = rate_factor * outstanding` false-alarms at large balances if `rate_factor` is
+    rounded to a few decimals in the trace: the rounding error times a large balance exceeds a penny
+    tolerance. This is a trace-adapter artifact, not a tolerance defect (a proportional tolerance does
+    not fix it, because the error scales with the balance, not with the interest being compared). Emit
+    the factor at ~10+ decimals and it holds exactly.
   - **Give each event its own `entity=<id>` when the invariant compares distinct entities.** A
     relational quantifier (`every a :: every b :: …`, uniqueness, no-double-spend) ranges over the
     DISTINCT entities in the trace. Events with no `entity=` all collapse to one anonymous entity, so
