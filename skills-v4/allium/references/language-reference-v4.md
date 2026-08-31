@@ -77,6 +77,16 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     clashing actions; gaps give a witness.
 - `allium monitor <file> <trace>` — evaluate the invariants over an execution trace (point,
   past-temporal via `old`, and relational/quantified), reporting violations with a witness.
+  - Trace lines are `entity=<id> field=value …` (bools as `T`/`F` or `1`/`0`); period traces use
+    `period=<i> …` and end with a `given …` line. Numeric/schedule specs use `monitor-schedule`.
+  - **Give each event its own `entity=<id>` when the invariant compares distinct entities.** A
+    relational quantifier (`every a :: every b :: …`, uniqueness, no-double-spend) ranges over the
+    DISTINCT entities in the trace. Events with no `entity=` all collapse to one anonymous entity, so
+    the quantifier is vacuously true and earlier state is overwritten — a green pass that checked
+    nothing. The monitor now WARNS on this, but author traces with explicit identity from the start.
+    A single-entity temporal spec (`is_capture(p) implies old(is_auth(p))`, one lifecycle per stream)
+    legitimately reuses one entity; a relational spec (auth and capture are different events) needs
+    distinct ids. Match the trace's identity to the spec's entity model.
 
 ## Worked example
 
