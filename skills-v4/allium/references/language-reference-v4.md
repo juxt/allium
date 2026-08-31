@@ -41,6 +41,12 @@ feasibility, case-splits and runtime invariants. Every file begins with `-- alli
 - Reference definitions: `given k means <expr>` binds a name to a value or function derived from
   inputs; `let k = <expr>` is accepted as an alias for the same thing. Use these for input-anchored
   constants (`let f = annual_rate_pct / 1200`) so invariants tie behaviour to inputs, not to itself.
+- Adjacent-period / next-step laws need an ORDERING predicate — do not quantify two variables freely.
+  For "the next period rolls forward from this one" write the successor guard, not every pair:
+    - right: `every p :: every q :: follows(q, p) implies outstanding_start(q) = outstanding_start(p) - principal(p)`
+    - wrong: `every p :: every q :: outstanding_start(q) = ...` (constrains ALL pairs; over-constrains
+      under `monitor`, though it still passes `check`). The ordering predicates are `follows`, `precedes`,
+      `before`, `after`, `next`, `succ`.
 
 ## Write canonical v4, not the look-alike dialect
 
