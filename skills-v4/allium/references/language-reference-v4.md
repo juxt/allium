@@ -75,6 +75,15 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     infeasible requirement reports the **blocking core** of axioms.
   - **case-split**: are an entity's action guards disjoint and exhaustive? Overlaps name the
     clashing actions; gaps give a witness.
+  - **preservation** (inductive invariants): does each `action` maintain each boolean `invariant`?
+    For an action that `ensures` a state change without a guard, it reports `action X can break
+    invariant Y` with a witness pre-state — the missing-guard bug (e.g. `capture` without
+    `requires authed(t)` breaking `captured(t) implies authed(t)`). A state observable written by the
+    action (bare, outside `old`, in `ensures`) is the post value; everything else is framed unchanged.
+    Boolean fragment only (arithmetic/quantified invariants are skipped, not covered); one-step
+    inductive, so a flagged action that only breaks the invariant from an unreachable state means the
+    invariant is true but not inductive — strengthen it. This catches a class of bug that has no
+    execution trace, so `monitor` cannot reach it.
 - `allium monitor <file> <trace>` — evaluate the invariants over an execution trace (point,
   past-temporal via `old`, and relational/quantified), reporting violations with a witness.
   - Trace lines are `entity=<id> field=value …` (bools as `T`/`F` or `1`/`0`); period traces use
