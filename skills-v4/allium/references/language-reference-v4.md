@@ -58,7 +58,7 @@ keyword-delimited bodies. Translate as you write:
 | `invariant name:` then body on a line | `invariant name means <body>` (one clause)     |
 | `each p in schedule: <body>`          | `every p :: <body>`                            |
 | `each p where COND: <body>`           | `every p :: COND implies <body>`               |
-| `a ^ b` (power)                       | expand the product, or bind a `let`; no `^`    |
+| `a ^ b` (power)                       | supported now (right-assoc, prec > `*`)        |
 | `p.field` / `field(p)`                | either; both parse                             |
 | `let f = e` / `x == y`                | either; both parse (`==` = `=`, `let` = given) |
 
