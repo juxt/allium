@@ -86,6 +86,11 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     result `invariant Y is INDUCTIVE` (established by init + preserved by all actions ⇒ holds in every
     reachable state — a genuine safety proof). It also flags an `init` that does not establish an
     invariant. This whole class of bug has no execution trace, so `monitor` cannot reach it.
+  - **relational preservation**: for a two-entity universal invariant — uniqueness, mutual exclusion,
+    segregation (`every a :: every b :: (active(a) and active(b)) implies a = b`) — does an action that
+    modifies one entity break the relation against another? Reports `action X can break relational
+    invariant Y`. Bounded two-entity instantiation, boolean fragment. The design-time counterpart of the
+    runtime uniqueness/no-double-spend monitor checks.
   - **bmc** (bounded model checking): for a boolean state machine, does any execution from `init` reach a
     state violating an invariant? Reports `invariant Y is REACHABLY VIOLATED in k step(s)` with the
     minimal action-sequence counterexample (`init -> authorize -> void -> capture`). Complements
