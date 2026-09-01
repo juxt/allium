@@ -110,6 +110,13 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     modifies one entity break the relation against another? Reports `action X can break relational
     invariant Y`. Bounded two-entity instantiation, boolean fragment. The design-time counterpart of the
     runtime uniqueness/no-double-spend monitor checks.
+  - **conservation preservation**: an aggregate invariant `total = sum p :: balance(p)` is preserved by an
+    action iff the change it makes to the total equals the change to the sum. The sum is treated as an
+    opaque quantity with the update `S' = S + Σ (over the action's entities) of the body delta`, so a debit
+    that shrinks a balance without adjusting the total is caught (`action X can break conservation invariant
+    Y`), an action that inflates the total alone is caught, and a balanced two-entity transfer (deltas
+    cancel) is proven safe. Single actions, total-only actions, and two-entity transfers; sound (skipped if
+    not a clean `linear = single-sum` shape). The design-time counterpart of the runtime double-entry gate.
   - **coverage report**: per component, which reasoning engine each invariant was checked at (boolean or
     linear-arithmetic), and every invariant left unchecked with the reason (a product of two unknowns, a
     division by an unknown, a power, an existential, three-plus entities) and the `monitor` fallback.
