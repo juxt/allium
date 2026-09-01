@@ -106,6 +106,11 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
   - **finality / transition invariants**: an invariant using `old` (e.g. `old(settled) implies settled` —
     never un-settle) is a two-state property; preservation checks that no action can break it (turn the
     flag back), reporting the offending action, and proves it INDUCTIVE when no action can.
+  - **lifecycle states**: a state's type may be an enum, `observable state status(O) : { created | paid |
+    shipped }`, and the checker treats it as exactly one value (so `status = paid` and `status = created`
+    are mutually exclusive). `action`s move it (`requires status = created ensures status = paid`), and
+    preservation reasons over the lifecycle. `terminal status(o) = delivered` declares an end state, which
+    desugars to a finality invariant (the state is never left) and is proved automatically.
   - **bmc** (bounded model checking): for a boolean state machine, does any execution from `init` reach a
     state violating an invariant? Reports `invariant Y is REACHABLY VIOLATED in k step(s)` with the
     minimal action-sequence counterexample (`init -> authorize -> void -> capture`). Complements
