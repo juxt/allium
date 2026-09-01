@@ -117,6 +117,12 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     well-formed only where `outcome(e) = success` is established (under that guard, or an action `requires`
     it); reading it elsewhere is an error. This makes an illegal field access unrepresentable by
     construction, stronger than a status field with per-field presence checks.
+  - **refinement types (`where`)**: a typed declaration may carry a refinement predicate,
+    `observable state balance(A) : Money where balance(a) >= 0` or `given rate : Rate where rate >= 0`.
+    The value is constrained by the predicate. This desugars to an invariant `refine[<name>]` that every
+    pass checks: init must establish it and every action must preserve it, so an unguarded `withdraw` that
+    could drive `balance` negative is caught, a guarded one is proved. The constraint lives on the type,
+    stated once, rather than as a separate invariant a reader has to connect back to the value.
   - **bmc** (bounded model checking): for a boolean state machine, does any execution from `init` reach a
     state violating an invariant? Reports `invariant Y is REACHABLY VIOLATED in k step(s)` with the
     minimal action-sequence counterexample (`init -> authorize -> void -> capture`). Complements
