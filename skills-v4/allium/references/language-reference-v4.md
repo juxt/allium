@@ -132,8 +132,12 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
   - **lifecycle traces**: for enum state machines (every `observable state` enum-typed, `init` pinning
     each, guarded enum transitions), the same reachable-counterexample search runs by explicit-state
     walk of the lifecycle graph — `invariant Y is REACHABLY VIOLATED in k step(s): init -> pay -> ship`
-    with the shortest action sequence. Exact, not bounded-approximate: a reported trace is a real
-    execution. Complements the enum preservation check the way BMC complements boolean preservation.
+    with the shortest action sequence and the failing state's valuation (`reaches {status = shipped}`).
+    Exact, not bounded-approximate: a reported trace is a real execution. When instead the reachable graph
+    closes within the bound (a step adds no new state), every un-violated invariant is `PROVED SAFE: no
+    reachable state violates it (explicit-state, N reachable state(s) explored to fixpoint)` — an exact
+    proof over the whole finite lifecycle, stronger than k-induction. Complements the enum preservation
+    check the way BMC complements boolean preservation.
 - `allium monitor <file> <trace>` — evaluate the invariants over an execution trace (point,
   past-temporal via `old`, and relational/quantified), reporting violations with a witness.
   - Trace lines are `entity=<id> field=value …` (bools as `T`/`F` or `1`/`0`); period traces use
