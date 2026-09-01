@@ -98,7 +98,14 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
   - **refinement**: a `component X satisfies (_ : Contract)` is verified — X's invariants must ENTAIL
     every promise the contract makes (boolean promises via SAT, linear-arithmetic ones via the simplex).
     Reports `X SATISFIES contract C` or names the promise the detail fails to guarantee. Lets a detailed
-    layer be checked against an abstract contract, so the contract can be trusted without reading the detail.
+    layer be checked against an abstract contract, so the contract can be trusted without reading the
+    detail. Layers may use different vocabulary bridged by a `given` definition (inlined), refinement
+    chains across levels, and a contract may itself `satisfy` a higher contract. **Assume-guarantee**: a
+    component's `rely` items are available as assumptions, so it can discharge a promise conditionally; the
+    verdict then states "assuming its rely-conditions, which the environment must provide".
+  - **finality / transition invariants**: an invariant using `old` (e.g. `old(settled) implies settled` —
+    never un-settle) is a two-state property; preservation checks that no action can break it (turn the
+    flag back), reporting the offending action, and proves it INDUCTIVE when no action can.
   - **bmc** (bounded model checking): for a boolean state machine, does any execution from `init` reach a
     state violating an invariant? Reports `invariant Y is REACHABLY VIOLATED in k step(s)` with the
     minimal action-sequence counterexample (`init -> authorize -> void -> capture`). Complements
