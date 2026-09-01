@@ -129,6 +129,11 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     preservation: induction *proves* safety, BMC *witnesses* a reachable bug. Bounded (≤6 steps) and
     restricted to literal-effect actions with a fully-pinned `init`; silence means no counterexample
     within the bound, not a proof (the inductive result is the proof).
+  - **lifecycle traces**: for enum state machines (every `observable state` enum-typed, `init` pinning
+    each, guarded enum transitions), the same reachable-counterexample search runs by explicit-state
+    walk of the lifecycle graph — `invariant Y is REACHABLY VIOLATED in k step(s): init -> pay -> ship`
+    with the shortest action sequence. Exact, not bounded-approximate: a reported trace is a real
+    execution. Complements the enum preservation check the way BMC complements boolean preservation.
 - `allium monitor <file> <trace>` — evaluate the invariants over an execution trace (point,
   past-temporal via `old`, and relational/quantified), reporting violations with a witness.
   - Trace lines are `entity=<id> field=value …` (bools as `T`/`F` or `1`/`0`); period traces use
