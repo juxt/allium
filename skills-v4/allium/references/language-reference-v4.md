@@ -137,7 +137,9 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     closes within the bound (a step adds no new state), every un-violated invariant is `PROVED SAFE: no
     reachable state violates it (explicit-state, N reachable state(s) explored to fixpoint)` — an exact
     proof over the whole finite lifecycle, stronger than k-induction. Complements the enum preservation
-    check the way BMC complements boolean preservation.
+    check the way BMC complements boolean preservation. Branching transitions are supported: an effect
+    `ensures phase(e) = if ok(e) = good then done else failed` resolves the branch against each concrete
+    state during the walk, so a lifecycle whose successor depends on a condition is explored exactly.
 - `allium monitor <file> <trace>` — evaluate the invariants over an execution trace (point,
   past-temporal via `old`, and relational/quantified), reporting violations with a witness.
   - Trace lines are `entity=<id> field=value …` (bools as `T`/`F` or `1`/`0`); period traces use
