@@ -95,10 +95,11 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     VC. So `record` setting `out = -3` under `success`, or `drain` setting `balance = -1` while `active`, is
     caught; an action that only fires when the guard is false is not; and an action that turns the guard
     *on* must establish the bound. The guard may be a conjunction of finite conditions
-    (`outcome = success and phase = running implies count >= 0`); all must hold after the action for the
-    bound to apply. When every action maintains a guarded bound it reports the positive
-    `state-guarded invariant Y is PRESERVED`. Sound: any unmodellable term abandons the pair rather than
-    raise a false alarm.
+    (`outcome = success and phase = running implies count >= 0`) and may mix in an arithmetic condition
+    (`status = healthy and wm >= 5 implies wm <= 10`); the bound applies only where the whole guard holds
+    after the action. When every action maintains a guarded bound it reports the positive
+    `state-guarded invariant Y is PRESERVED` (an invariant is only engaged by an action that touches its
+    states). Sound: any unmodellable term abandons the pair rather than raise a false alarm.
   - **relational preservation**: for a two-entity universal invariant — uniqueness, mutual exclusion,
     segregation (`every a :: every b :: (active(a) and active(b)) implies a = b`) — does an action that
     modifies one entity break the relation against another? Reports `action X can break relational
