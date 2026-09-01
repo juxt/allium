@@ -86,6 +86,14 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     result `invariant Y is INDUCTIVE` (established by init + preserved by all actions ⇒ holds in every
     reachable state — a genuine safety proof). It also flags an `init` that does not establish an
     invariant. This whole class of bug has no execution trace, so `monitor` cannot reach it.
+  - **enum-guarded arithmetic preservation** (mixed enum+arithmetic): an invariant that couples an enum
+    state to an arithmetic bound, `outcome(o) = success implies out(o) >= 0` (including over a numeric sum
+    -type payload field), is owned by neither the pure-enum nor the pure-arithmetic tier. It is checked by
+    case-splitting on the enum guard: for each action the checker decides whether `outcome = success` still
+    holds afterwards (from the action's enum effect and its own `requires`) and whether the bound held
+    before, then runs the linear VC. So `record` setting `out = -3` under `success` is caught, an action
+    that only fires under `failure` is not, and an action transitioning *into* `success` must establish the
+    bound. Sound: any unmodellable term abandons the pair rather than raise a false alarm.
   - **relational preservation**: for a two-entity universal invariant — uniqueness, mutual exclusion,
     segregation (`every a :: every b :: (active(a) and active(b)) implies a = b`) — does an action that
     modifies one entity break the relation against another? Reports `action X can break relational
