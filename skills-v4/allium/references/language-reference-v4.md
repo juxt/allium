@@ -111,6 +111,12 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     are mutually exclusive). `action`s move it (`requires status = created ensures status = paid`), and
     preservation reasons over the lifecycle. `terminal status(o) = delivered` declares an end state, which
     desugars to a finality invariant (the state is never left) and is proved automatically.
+  - **sum types (payload-carrying variants)**: a state's variants may carry their own fields,
+    `observable state outcome(E) : { success { outputs : Number } | failure { error : Text } }`. The tags
+    are still exactly-one, and a payload field is present ONLY in its variant: reading `outputs(e)` is
+    well-formed only where `outcome(e) = success` is established (under that guard, or an action `requires`
+    it); reading it elsewhere is an error. This makes an illegal field access unrepresentable by
+    construction, stronger than a status field with per-field presence checks.
   - **bmc** (bounded model checking): for a boolean state machine, does any execution from `init` reach a
     state violating an invariant? Reports `invariant Y is REACHABLY VIOLATED in k step(s)` with the
     minimal action-sequence counterexample (`init -> authorize -> void -> capture`). Complements
