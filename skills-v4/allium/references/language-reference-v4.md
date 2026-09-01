@@ -94,10 +94,10 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     effect on that state and its own `requires`) and whether the bound held before, then runs the linear
     VC. So `record` setting `out = -3` under `success`, or `drain` setting `balance = -1` while `active`, is
     caught; an action that only fires when the guard is false is not; and an action that turns the guard
-    *on* must establish the bound. The guard may be a conjunction of finite conditions
-    (`outcome = success and phase = running implies count >= 0`) and may mix in an arithmetic condition
-    (`status = healthy and wm >= 5 implies wm <= 10`); the bound applies only where the whole guard holds
-    after the action. When every action maintains a guarded bound it reports the positive
+    *on* must establish the bound. The guard may be a conjunction of finite conditions, positive or
+    negated (`outcome = success and phase <> pending implies count >= 0`), and may mix in an arithmetic
+    condition (`status = healthy and wm >= 5 implies wm <= 10`); the bound applies only where the whole
+    guard holds after the action. When every action maintains a guarded bound it reports the positive
     `state-guarded invariant Y is PRESERVED` (an invariant is only engaged by an action that touches its
     states). It also checks the base case: if `init` activates the guard but the initial arithmetic state
     can violate the bound, it reports `init does not establish state-guarded invariant Y` (honouring
