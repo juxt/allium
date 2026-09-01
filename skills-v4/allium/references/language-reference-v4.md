@@ -94,7 +94,11 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
   - **coverage report**: per component, which reasoning engine each invariant was checked at (boolean or
     linear-arithmetic), and every invariant left unchecked with the reason (a product of two unknowns, a
     division by an unknown, a power, an existential, three-plus entities) and the `monitor` fallback.
-    Nothing is skipped silently; you always know what was and was not statically established.
+    Nothing is skipped silently; you always know what was and was not statically established. In this
+    spirit a two-entity invariant over a numeric key (uniqueness or ordering, e.g. `every a :: every b ::
+    reg(a) and reg(b) and a <> b implies prio(a) <> prio(b)`) is reported as NOT preservation-checked: it
+    is beyond the boolean relational fragment and the arithmetic tier is single-entity, so no action is
+    verified to preserve it. The tool says so rather than let a coverage line imply it is covered.
   - **refinement**: a `component X satisfies (_ : Contract)` is verified — X's invariants must ENTAIL
     every promise the contract makes (boolean promises via SAT, linear-arithmetic ones via the simplex).
     Reports `X SATISFIES contract C` or names the promise the detail fails to guarantee. Lets a detailed
