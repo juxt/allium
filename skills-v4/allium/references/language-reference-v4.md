@@ -119,7 +119,9 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     is beyond the boolean relational fragment and the arithmetic tier is single-entity, so no action is
     verified to preserve it. The tool says so rather than let a coverage line imply it is covered.
   - **refinement**: a `component X satisfies (_ : Contract)` is verified — X's invariants must ENTAIL
-    every promise the contract makes (boolean promises via SAT, linear-arithmetic ones via the simplex).
+    every promise the contract makes (boolean promises via SAT, linear-arithmetic ones via the simplex,
+    and STATE-GUARDED ones — `active implies balance >= 0` — by case-splitting on the finite guard: X's
+    unconditional bounds plus its bounds guarded by the same condition must entail the promised bound).
     Reports `X SATISFIES contract C` or names the promise the detail fails to guarantee. Lets a detailed
     layer be checked against an abstract contract, so the contract can be trusted without reading the
     detail. Layers may use different vocabulary bridged by a `given` definition (inlined), refinement
