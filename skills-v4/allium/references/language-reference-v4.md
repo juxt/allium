@@ -99,7 +99,11 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     (`status = healthy and wm >= 5 implies wm <= 10`); the bound applies only where the whole guard holds
     after the action. When every action maintains a guarded bound it reports the positive
     `state-guarded invariant Y is PRESERVED` (an invariant is only engaged by an action that touches its
-    states). Sound: any unmodellable term abandons the pair rather than raise a false alarm.
+    states). It also checks the base case: if `init` activates the guard but the initial arithmetic state
+    can violate the bound, it reports `init does not establish state-guarded invariant Y` (honouring
+    `where`-refinements on inputs, so a bound the spec's own assumptions guarantee is not falsely flagged).
+    Establishment plus preservation is a full inductive proof. Sound: any unmodellable term abandons the
+    pair rather than raise a false alarm.
   - **relational preservation**: for a two-entity universal invariant — uniqueness, mutual exclusion,
     segregation (`every a :: every b :: (active(a) and active(b)) implies a = b`) — does an action that
     modifies one entity break the relation against another? Reports `action X can break relational
