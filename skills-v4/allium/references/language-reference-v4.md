@@ -91,6 +91,14 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     modifies one entity break the relation against another? Reports `action X can break relational
     invariant Y`. Bounded two-entity instantiation, boolean fragment. The design-time counterpart of the
     runtime uniqueness/no-double-spend monitor checks.
+  - **coverage report**: per component, which reasoning engine each invariant was checked at (boolean or
+    linear-arithmetic), and every invariant left unchecked with the reason (a product of two unknowns, a
+    division by an unknown, a power, an existential, three-plus entities) and the `monitor` fallback.
+    Nothing is skipped silently; you always know what was and was not statically established.
+  - **refinement**: a `component X satisfies (_ : Contract)` is verified — X's invariants must ENTAIL
+    every promise the contract makes (boolean promises via SAT, linear-arithmetic ones via the simplex).
+    Reports `X SATISFIES contract C` or names the promise the detail fails to guarantee. Lets a detailed
+    layer be checked against an abstract contract, so the contract can be trusted without reading the detail.
   - **bmc** (bounded model checking): for a boolean state machine, does any execution from `init` reach a
     state violating an invariant? Reports `invariant Y is REACHABLY VIOLATED in k step(s)` with the
     minimal action-sequence counterexample (`init -> authorize -> void -> capture`). Complements
