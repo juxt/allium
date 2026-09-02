@@ -147,7 +147,10 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     shipped }`, and the checker treats it as exactly one value (so `status = paid` and `status = created`
     are mutually exclusive). `action`s move it (`requires status = created ensures status = paid`), and
     preservation reasons over the lifecycle. `terminal status(o) = delivered` declares an end state, which
-    desugars to a finality invariant (the state is never left) and is proved automatically.
+    desugars to a finality invariant (the state is never left) and is proved automatically. A reachable
+    non-terminal state from which no action can fire is reported as a STUCK state; a declared enum value
+    that no `init` or action ever produces is reported as a DEAD (unreachable) lifecycle state — only for
+    enum states an action actually writes, so an enum input is not flagged.
   - **sum types (payload-carrying variants)**: a state's variants may carry their own fields,
     `observable state outcome(E) : { success { outputs : Number } | failure { error : Text } }`. The tags
     are still exactly-one, and a payload field is present ONLY in its variant: reading `outputs(e)` is
@@ -230,6 +233,6 @@ reverses — the real risk blocks the change — without making the reviewer tim
 refactors. Where a spec has been validated (distil step 4), carry its measured blind spots into the
 instruction so the reviewer knows exactly where the floor is thin.
 
-`if <cond> then <a> else <b>` is a conditional VALUE (tiered rates, grace conditionals): `rate = (if bal > 10000 then 5 else 10)`. min/max and if/then/else are evaluated by the monitor at runtime; they are nonlinear so static `analyse` skips them.
+`if <cond> then <a> else <b>` is a conditional VALUE (tiered rates, grace conditionals): `rate = (if bal > 10000 then 5 else 10)`. All are evaluated by the monitor at runtime, and static `analyse` now also checks them where they reduce to the linear/piecewise-linear fragment: an `if` over a boolean/enum condition expands to two guarded bounds, and `min`/`max`/`abs` contribute their derived linear bounds (`X = min(a,b)` gives `X <= a`, `X <= b`; `abs` gives `X >= a`, `X >= -a`, `X >= 0`). Genuinely nonlinear terms (an `if` over an arithmetic condition, a product of two unknowns, `^`) remain runtime-only.
 
 round(x, n) rounds to n decimals (bankers/half-even) so a spec can assert an exact interest/fee value. Limit: the runtime monitor uses f64, so exact decimal tie-breaking may differ from BigDecimal; non-tie cases are exact.
