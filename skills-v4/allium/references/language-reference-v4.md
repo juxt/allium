@@ -115,13 +115,6 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     modifies one entity break the relation against another? Reports `action X can break relational
     invariant Y`. Bounded two-entity instantiation, boolean fragment. The design-time counterpart of the
     runtime uniqueness/no-double-spend monitor checks.
-  - **relational arithmetic ordering**: a two-entity ARITHMETIC ordering invariant — `every a :: every b ::
-    key(a) = key(b) and version(a) > version(b) implies offset(a) >= offset(b)` — is checked for OVERWRITE
-    actions (whose effect does not read the pre value of the modified state). Because the pre relationship
-    is then irrelevant, the violation `G(post) ∧ ¬A(post)` is a clean conjunction and needs no disjunctive
-    reasoning; the unchanged partner is framed by the spec's single-entity bounds. So an action that
-    records a new `version`/`offset` without preserving the order is caught. Adjust-in-place actions (which
-    read `old`) and uniqueness (`p(a) <> p(b)`) are out of this slice (still reported unchecked).
   - **conservation preservation**: an aggregate invariant `total = sum p :: balance(p)` is preserved by an
     action iff the change it makes to the total equals the change to the sum. The sum is treated as an
     opaque quantity with the update `S' = S + Σ (over the action's entities) of the body delta`, so a debit
