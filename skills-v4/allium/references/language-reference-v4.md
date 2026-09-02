@@ -29,6 +29,21 @@ feasibility, case-splits and runtime invariants. Every file begins with `-- alli
 - `requirement <name> means <pred>` — a scenario the system emits; must be feasible against
   the axioms.
 - `guarantee` / `rely` / `fault` / `establish` / `init` — further role-tagged predicates.
+- `transitions <obs>` — a lifecycle state machine over an enum observable. Sugar: it desugars to a
+  guarded action per edge, a legality invariant (a change to `<obs>` is only a declared edge), and a
+  finality invariant per terminal — so illegal transitions are *checked*, not just documented. Surface:
+  ```
+  transitions status
+    initial created                       -- the start state (explicit; nothing is implied)
+    created -> paid
+    paid    -> shipped when funds_cleared(e)   -- an edge may carry a `when` guard
+    shipped -> delivered
+    terminal delivered                    -- a state that is never left
+  ```
+  A `when` guard becomes part of legality: the transition is legal only if the guard held before, so
+  taking it without the guard breaks the legality invariant. Boolean/enum guards are fully enforced;
+  an arithmetic guard is enforced on the action but not yet in legality. `->` is the one arrow token;
+  no braces. Without an `initial` (or a hand-written `init`), the start state reads as unreachable.
 
 ## Predicate language
 
