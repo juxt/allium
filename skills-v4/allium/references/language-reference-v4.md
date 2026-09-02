@@ -41,9 +41,10 @@ feasibility, case-splits and runtime invariants. Every file begins with `-- alli
     terminal delivered                    -- a state that is never left
   ```
   A `when` guard becomes part of legality: the transition is legal only if the guard held before, so
-  taking it without the guard breaks the legality invariant. Boolean/enum guards are fully enforced;
-  an arithmetic guard is enforced on the action but not yet in legality. `->` is the one arrow token;
-  no braces. Without an `initial` (or a hand-written `init`), the start state reads as unreachable.
+  taking it without the guard breaks the legality invariant. Boolean, enum and arithmetic guards are all
+  enforced (an arithmetic guard like `balance(e) <= 0` is checked by the arithmetic tier). `->` is the one
+  arrow token; no braces. Without an `initial` (or a hand-written `init`), the start state reads as
+  unreachable.
 
 ## Predicate language
 
