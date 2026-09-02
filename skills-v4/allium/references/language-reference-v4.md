@@ -105,6 +105,11 @@ The check-fix loop will catch the rest, but starting canonical means fewer round
     A bound both established by `init` and preserved by every action is reported `INDUCTIVE` (a full proof
     that it holds in every reachable state wherever its guard is active); one only shown preserved is
     `PRESERVED`. Sound: any unmodellable term abandons the pair rather than raise a false alarm.
+  - **conditional arithmetic** (`if/then/else`): an invariant `payment = if late then base + 5 else base`
+    with a boolean/enum condition is mixed reasoning — it expands to two polarity-guarded bounds
+    (`late implies payment = base + 5`, `not late implies payment = base`) and is checked by the
+    state-guarded machinery. Common for tiered rates, late fees and grace conditionals; no longer
+    mislabelled a nonlinear unchecked term.
   - **relational preservation**: for a two-entity universal invariant — uniqueness, mutual exclusion,
     segregation (`every a :: every b :: (active(a) and active(b)) implies a = b`) — does an action that
     modifies one entity break the relation against another? Reports `action X can break relational
