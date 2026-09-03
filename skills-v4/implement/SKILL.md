@@ -88,14 +88,15 @@ design to actually meet them before any code exists.
 
 ## Why this is a skill and not a paragraph
 
-Measured (p6 code-reliability eval). With a naive read-then-code wrapper, Allium-guided
-implementations scored *below* the no-spec control on a textbook task — the spec became a ceiling
-and was never reconciled, so it removed correctness rather than adding it. Adding the two rules
-above returned all arms to parity: never worse. And on a bespoke dependency whose obligations are
-not guessable from its API, the library-spec-guided implementation went from a 0–20% unguided
-baseline to 100%, while specifying a design *without* the library spec scored zero — you cannot
-realise an obligation you never heard of. The value is the spec carrying the obligation into code;
-these rules are what stop it leaking out on the way.
+Measured (p6 code-reliability eval). A spec *can* make code worse than none: an early flow where the
+agent authored its own design and then hand-coded scored below the no-spec control, because the spec
+became a ceiling and was never reconciled. The two rules above are the guard against that. In a
+controlled three-way comparison (no spec / naive "implement the contract" / this skill), the skill was
+never below baseline — +19 points on a textbook task and +75 on a bespoke one — and took a bespoke
+dependency whose obligations are not guessable from its API from a 25% baseline to 100%. Specifying a
+design *without* the dependency's library spec scored zero: you cannot realise an obligation you never
+heard of. The reconcile rule is what stops a known obligation being satisfied on paper but not in code;
+the floor rule is what stops the spec quietly removing correctness the baseline would have had.
 
 ## Interaction with other tools
 
