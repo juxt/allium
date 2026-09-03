@@ -100,8 +100,9 @@ the floor rule is what stops the spec quietly removing correctness the baseline 
 
 ## Interaction with other tools
 
-- **elicit / distill / tend** produce the spec; this skill consumes it.
+- **elicit / distill** (v4) produce the spec; this skill consumes it.
 - **propagate** generates the obligation tests that make reconciliation evidence-based rather than
-  by-eye. Use it for step 3 whenever the CLI is available.
-- **weed** is the same reconciliation applied to *existing* code. This skill is weed run forwards,
-  as the code is written, rather than as an after-the-fact audit.
+  by-eye. Use it for step 3 whenever it is available. (v3 skill today; a v4 port is pending — until
+  then, generate the obligation test by hand from each contract promise.)
+- **weed** is the same reconciliation applied to *existing* code. This skill is weed run forwards, as
+  the code is written, rather than as an after-the-fact audit. (Also v3 today; v4 port pending.)
