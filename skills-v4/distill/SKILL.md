@@ -105,6 +105,22 @@ scope". The floor framing flips that: it makes the real risk block the change in
 excusing it, without making the reviewer timid about genuinely safe refactors. Carry the blind
 spots from step 4 into the header so the floor is honest about where it is thin.
 
+## Keep it tight — the spec is read and implemented downstream
+
+A distilled spec is not just checked, it is *read* by another model to write, extend or reconstruct code
+from it. An over-long spec degrades that: a mid-tier model reproduces a verbose spec less faithfully, and a
+very long one can exhaust the downstream context entirely. Benchmarks bear this out — the same behaviour
+distilled tersely was ported reliably where a bloated version broke or overflowed. So make the spec as tight
+as its checkability allows:
+
+- **No verbatim code dumps.** State the *rule*, not a transcription of the implementation. If a comment
+  restates what an invariant already says, cut it.
+- **Factor shared structure.** Declare an entity, enum or given once; do not repeat it per invariant.
+- **Every line load-bearing.** Prefer four precise invariants to twelve loose ones. Prose commentary earns
+  its place only where it records a genuine OPEN question or blind spot.
+- **Concise is not incomplete.** Tightening never drops a checked invariant — it removes redundancy, not
+  coverage. If you cannot shorten without losing a load-bearing behaviour, keep the behaviour.
+
 ## Done
 
 - Every load-bearing behaviour is a checked invariant/axiom, or an explicit OPEN line.
