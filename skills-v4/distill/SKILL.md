@@ -54,6 +54,12 @@ Do NOT hand in a spec you have not run through the checker. Each cycle:
    CONTRADICTORY (with a minimal core), you have mis-stated a behaviour — two of your
    invariants cannot both hold, which the real code does; reconcile against the code.
 
+   **Only trust a verdict the tool actually emitted.** A v4 spec needs a v4-capable binary. If
+   `check`/`analyse` exits non-zero, prints parse errors, reports `unsupported allium version`, or
+   returns no findings on a non-trivial spec, it checked nothing — report the exact output and stop,
+   do not treat the spec as verified. Never state CONTRADICTORY, clean, or satisfiable unless analyse
+   printed it; quote the diagnostic rather than inferring one from your own reading of the spec.
+
 3. **Conform.** Re-read the code and ask, for each invariant, does the code actually enforce
    it, and is any load-bearing behaviour still missing? Add what is missing; correct what is
    wrong. Loop until the spec both checks clean and faithfully mirrors the code — usually a

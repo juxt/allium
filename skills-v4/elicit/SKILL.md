@@ -36,6 +36,19 @@ Work in small cycles. Each cycle:
    - **an INFEASIBLE `requirement`** — a scenario the operator expects the system to emit can
      never satisfy the constraints. Surface it with the blocking core.
 
+   **Tool integrity — never narrate a verdict you did not receive.** The checker's only value is
+   that its verdict is real; a fabricated one is worse than none, because it launders your own
+   guess as a proof. So:
+   - **Confirm the tool actually ran on the spec.** A v4 spec needs a v4-capable binary. If
+     `allium analyse` exits non-zero, emits parse errors, reports `unsupported allium version`, or
+     returns zero findings for a non-trivial spec, it did NOT check anything. Do not proceed as if
+     it did. Report the exact tool output and stop; if the installed `allium` cannot parse v4, say
+     so plainly — the checker is unavailable, the spec is unverified.
+   - **Only state a verdict the tool emitted.** Say `CONTRADICTORY`, `VACUOUS`, feasible, or
+     jointly-satisfiable *only* when analyse actually printed that. Quote the diagnostic. Never
+     infer, summarise, or invent a verdict from your own reasoning about the spec — if you find
+     yourself writing "the checker would report…", stop: you are fabricating.
+
 4. **Park what is unclear — but only what is genuinely unclear.** Distinguish two cases,
    because over-surfacing wastes the operator's attention as surely as guessing wastes their
    trust:
