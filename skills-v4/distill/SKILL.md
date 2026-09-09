@@ -126,6 +126,15 @@ as its checkability allows:
   its place only where it records a genuine OPEN question or blind spot.
 - **Concise is not incomplete.** Tightening never drops a checked invariant — it removes redundancy, not
   coverage. If you cannot shorten without losing a load-bearing behaviour, keep the behaviour.
+- **Never tighten away an algorithm.** Conciseness applies to *declarative* obligations, which carry
+  redundancy. A computational recipe (a check-digit rule, a rounding/doubling sequence, a solver) has no
+  redundancy — every step is the behaviour. "Tightening" such a spec into an abstract invariant
+  ("the check digit is valid") is not compression, it drops the behaviour: a reader can no longer
+  reconstruct it and the code falls to a structure-only floor. Measured on ISIN: a tightened spec's best
+  port managed 9/21 (structure only, no working check digit) where a step-carrying spec reached 20/21. So
+  where the behaviour *is* an algorithm, keep its steps — state them explicitly or reference the procedure —
+  and do not distil it into a bare invariant. Better still, ask whether an algorithmic recipe belongs in a
+  behavioural spec at all (it is the weakest fit; see the reconstruction-fidelity boundary).
 
 ## Done
 
