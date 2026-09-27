@@ -49,6 +49,13 @@ Work in small cycles. Each cycle:
      infer, summarise, or invent a verdict from your own reasoning about the spec — if you find
      yourself writing "the checker would report…", stop: you are fabricating.
 
+   **A passing checker is not a finished spec.** `allium check` and `allium analyse` judge whether
+   what you have written is well-formed and self-consistent. They cannot judge whether you have
+   written down everything that matters, because they never see the decisions you failed to ask
+   about. A clean, green spec that is silent on the currency, the rounding rule or the write-off
+   tolerance is consistent and incomplete. Do not treat a passing check as a signal to stop. The
+   stopping condition is the decision sweep below, not the checker.
+
 4. **Park what is unclear — but only what is genuinely unclear.** Distinguish two cases,
    because over-surfacing wastes the operator's attention as surely as guessing wastes their
    trust:
@@ -61,6 +68,56 @@ Work in small cycles. Each cycle:
    The spec is not finished while OPEN lines remain. (Measured: this distinction keeps a full
    100% catch of org-specific unknowns while cutting over-surfacing of inferable points from
    8/8 to 1/8.)
+
+## The decision sweep — completeness is not consistency
+
+Ad-hoc questioning stops as soon as the spec feels coherent, which is far too early. A coherent
+spec that never asked about the currency is still wrong. Before a spec is done, walk this standing
+list of decision classes. Every one carries money-correctness risk, and in each the *question* is
+routine but the *answer* is the org's own. For each class, either capture the operator's answer as a
+checked constraint or, where it depends on internal policy you cannot know, write an `-- OPEN:` line.
+Do not skip a class because the brief did not mention it. Silence in the brief is the signal to ask,
+not permission to assume.
+
+1. **Core method.** Which named method or formula computes the central quantity, when more than one
+   convention exists. Do not assume the textbook default: which amortisation (equal instalment vs equal
+   principal), which interest basis (declining vs flat), which day-count (actual/365 vs 30/360), which
+   rebate on early payoff (Rule of 78 vs actuarial vs straight-line). A model, left to itself, silently
+   picks the most common variant, which is often not the operator's. Name the method before the details
+   that hang off it. This is the class an ad-hoc process most reliably skips, because the method feels
+   settled once one is assumed.
+2. **Lifecycle operations.** The behaviour beyond the happy path: every event the thing undergoes over
+   its life, not just its creation. For a schedule or account, that means early full settlement, partial
+   prepayment, restructure, and default or write-off. For each, ask what recomputes and how (e.g. a
+   prepayment applied to principal then re-amortised keeping the term fixed vs keeping the instalment
+   fixed). These are distinct decisions from the initial computation and are the ones a first pass omits.
+3. **Units and precision.** Which currency, how many decimal places, what is the minor unit, how are
+   sub-unit fractions handled. The common default (two places) is frequently wrong.
+4. **Rounding.** Which rounding mode, and where a rounding residual is placed (which component or
+   account absorbs it). A residual has to land somewhere; make the operator name it.
+5. **Ordering and priority.** In what order are amounts or events applied, and the tie-break when two
+   rank equally. Do not assume the common convention; it is often deliberately inverted.
+6. **Thresholds and tolerances.** Write-off or forgiveness thresholds, minimum amounts, caps. A
+   residual below a tolerance is a policy, not a rounding artefact.
+7. **Temporal.** Value date versus receipt date, back-dating, re-accrual to an earlier date, cut-off
+   times. Ask whether a figure is recomputed as of a date or taken as given.
+8. **Concurrency and sequencing.** How same-day or same-timestamp events are ordered, and whether
+   ordering is by receipt, by value date, or fixed.
+9. **Edge inputs.** Zero, negative, over-payment, empty, missing. For each, is it rejected, a no-op,
+   or processed, and is a record still emitted.
+10. **Surplus and shortfall.** What happens to money left over or money short: held, refunded,
+    carried, and against what it is applied next.
+11. **Scope boundary.** What this component owns versus what an upstream or external system supplies.
+    Record every exclusion as an explicit boundary decision for the operator to confirm, never as a
+    silent omission. An excluded decision is still a decision.
+12. **Output and reporting shape.** What must be returned or reported for reconciliation and audit,
+    field by field, including any amounts written off or carried, and any figure disclosed on a
+    different basis from how it is computed.
+
+This sweep is what makes the process beat an able engineer working from memory: the engineer asks
+what happens to occur to them and misses a class or two each time; the sweep asks every class every
+time. Run `allium analyse` on what the sweep captures, so you get both coverage and consistency,
+which is the pairing neither prose nor a bare checker gives on its own.
 
 ## Encode so the spec can bite
 
@@ -103,6 +160,8 @@ flawed made explicit before code exists.
 
 ## What "done" looks like
 
+- The decision sweep is complete: every class above has either a captured answer or an accepted
+  `-- OPEN:` line. A passing checker with an unswept class is not done.
 - Every firm decision is captured as a checked constraint, with its originating question
   recorded.
 - `allium analyse` reports the rule set jointly satisfiable and every requirement feasible, and
@@ -117,6 +176,8 @@ flawed made explicit before code exists.
 
 ## Anti-patterns (these are failures, not shortcuts)
 
+- Treating a passing `allium check`/`analyse` as done while a decision-sweep class is unasked.
+- Stopping once the spec is coherent, before the decision sweep is complete.
 - Producing a complete-looking spec without running `allium analyse`.
 - Resolving two conflicting answers by choosing one without asking.
 - Reconciling two conflicting answers by inventing a reading that makes them agree.

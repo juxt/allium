@@ -49,6 +49,36 @@ Do NOT hand in a spec you have not run through the checker. Each cycle:
    invariant referencing a `given` that is absent from the trace is silently skipped — false
    comfort. Emitting the input is part of making the spec a working gate.
 
+   **Put state changes in `action`s, not in static laws — the checker's power is over transitions.**
+   The preservation tier reasons about whether an `action`'s `ensures` can move the system from a
+   state satisfying an invariant to one that violates it. Behaviour flattened into a standing
+   `invariant`/`axiom` relating output values is invisible to that tier — there is no transition to
+   check. So wherever the code CHANGES state (posts, charges, accrues, transfers, applies a fee),
+   model it as `action … ensures new = old(field) + Δ`, not as a static relation among the resulting
+   values. Measured on report-balance-gate: the same $1 bug was a static blind spot written as a law
+   `equity = base + accrual/2 + accrual/2` (analyse: JOINTLY SATISFIABLE, nothing flagged) and was
+   caught the instant the effect became `action post … ensures equity = old(equity) + equity_delta`.
+   This is not a stylistic choice — the wrong encoding silently certifies buggy code as clean.
+
+   **Never transcribe lossy or non-linear arithmetic as an exact static law — it simplifies the bug
+   away.** v4 arithmetic is linear and `/` is REAL division, not floor. An exact law for
+   `(x // 2) + (x // 2)` reduces to `x`, integer division's dropped remainder vanishes, and the very
+   discrepancy you meant to catch is erased — analyse then reports clean. Where the real computation
+   is integer division, floor, ceil, `mod`, rounding, saturation or anything the linear tier cannot
+   state, do NOT encode it exactly. Carry the result as a free `given`/state quantity and BOUND it
+   with axioms that capture the expressible envelope — `accrual - 1 <= equity_delta <= accrual` for a
+   halving that can drop a unit. The over-approximation keeps the discrepancy visible to the checker;
+   the exact-but-simplified law hides it. Record the parity/exactness you dropped as an `-- OPEN:`
+   line (see "Honesty about the language").
+
+   **Guard against a green result that means nothing.** After distilling code that is non-trivial, or
+   that you have reason to think is buggy, a clean `check` plus an `analyse` that reports everything
+   satisfiable with NO action able to break any invariant is a RED FLAG about your encoding before it
+   is reassurance about the code. Ask: is there at least one `action` whose `ensures` touches a value
+   some `invariant` constrains? If all the behaviour landed in static laws, the preservation tier had
+   nothing to reason over and the green is empty. A spec that cannot, even in principle, express a
+   violation cannot certify the absence of one.
+
 2. **Check.** Run `allium check <spec>` and fix every error — undeclared names, malformed
    predicates, bad structure. Then run `allium analyse <spec>`: if it reports the invariants
    CONTRADICTORY (with a minimal core), you have mis-stated a behaviour — two of your
@@ -73,10 +103,22 @@ Do NOT hand in a spec you have not run through the checker. Each cycle:
    equal" when the last one differs). The monitor names it with an exact residual. Note any
    invariant the monitor cannot evaluate (a `given` absent from the trace): unmonitorable
    invariants give false comfort. **Completeness:** perturb the recorded outputs in several
-   *kinds* of behaviour break (corrupt an inter-period link, flip a monotonicity, break a
-   conservation sum) and re-run the monitor. A break the spec does not detect is a *blind spot* —
-   a behaviour the spec does not constrain. Report the detection rate and list the blind spots;
-   they are what the spec does not cover, and what a reader must not assume it does.
+   *kinds* of behaviour break and re-run the monitor. A break the spec does not detect is a *blind
+   spot* — a behaviour the spec does not constrain. Report the detection rate and list the blind
+   spots; they are what the spec does not cover, and what a reader must not assume it does.
+
+   The mutation battery MUST include a **self-consistent value mutation**, not only structural
+   breaks. Structural mutations (corrupt an inter-period link, flip a monotonicity, break a
+   conservation sum) are exactly the ones a relational suite already catches, so a battery of only
+   those confirms nothing about value correctness — the completeness check inherits the same blind
+   spot it is meant to find. So also generate an output that is INTERNALLY CONSISTENT but computed
+   from the WRONG input (a schedule at the wrong interest rate: interest is wrong yet
+   `principal = emi - interest`, roll-forward and conservation all still hold) and confirm the spec
+   catches it. If it does not, the spec has only relational checks and needs an absolute value
+   invariant (see step 1). Measured on the loan schedule: a relational-only suite caught 0/12 such
+   wrong-rate mutants; the same suite plus one absolute `interest = contract_rate × balance`
+   invariant caught 12/12. A reusable harness for this is
+   `allium-trials/outcome/monitor-scale/_meta/adequacy_harness.py`.
 
 ## Park what you cannot pin
 
@@ -139,7 +181,14 @@ as its checkability allows:
 ## Done
 
 - Every load-bearing behaviour is a checked invariant/axiom, or an explicit OPEN line.
-- `allium check` is clean and `allium analyse` reports the invariants jointly satisfiable.
+- `allium check` is clean and `allium analyse` reports the invariant SET jointly satisfiable
+  (no two invariants contradict). Note this is about the invariants alone: an action-preservation
+  finding ("action X can break invariant Y") is EXPECTED when the code is buggy and is the point of
+  the exercise, not a failure to fix away.
+- Every state change is modelled as an `action` with `ensures`, not flattened into a static law; any
+  lossy or non-linear arithmetic the linear tier cannot state is bounded by axioms with an OPEN note,
+  never transcribed exactly. If analyse flags nothing on code you suspect is buggy, you have checked
+  the encoding, not certified the code.
 - Each invariant traces to code that enforces it; nothing load-bearing is silently dropped.
 - Faithfulness validated: every monitorable invariant holds on real execution traces (over-claims
   removed); unmonitorable invariants flagged.
