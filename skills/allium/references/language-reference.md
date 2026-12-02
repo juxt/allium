@@ -101,7 +101,7 @@ Indentation is significant. Blocks opened by a colon (`:`) after `for`, `if`, `e
 ### Naming conventions
 
 - **PascalCase**: entity names, variant names, rule names, trigger names, actor names, surface names, contract names, invariant names (`InterviewSlot`, `CandidateSelectsSlot`, `DeterministicEvaluation`, `Purity`)
-- **snake_case**: field names, config parameters, derived values, enum literals, relationship names (`expires_at`, `max_login_attempts`, `pending`). Enum literals that reference external standards may use backtick-quoted forms containing characters outside the snake_case set (`` `de-CH-1996` ``, `` `no-cache` ``)
+- **snake_case**: field names, config parameters, derived values, enum literals, relationship names (`expires_at`, `max_login_attempts`, `pending`). Enum literals that reference external standards may use backtick-quoted forms containing characters outside the snake_case set (`` `de-CH-1996` ``, `` `no-cache` ``). Field names in `value` blocks may likewise be backtick-quoted (`` `Content-Type` ``)
 - **Entity collections**: natural English plurals of the entity name (`Users`, `Documents`, `Candidacies`)
 
 ---
@@ -273,6 +273,28 @@ value Location {
 ```
 
 Value types have no identity, are immutable and are embedded within entities. Entities have identity, lifecycle and rules that govern them.
+
+**Backtick-quoted field names:** a `value` block field may be declared with a backtick-quoted name so the spec can spell keys mandated by an external system exactly as callers write them. This is a lexical relaxation only: `value` blocks remain closed records with no new type constructor or runtime semantics.
+
+```
+value HttpHeaders {
+    `Content-Type`: String?
+    `Content-Length`: Integer?
+    `X-Request-Id`: String?
+}
+
+value ComparisonOperatorMap {
+    `=`: String?
+    `<`: String?
+    `>=`: String?
+}
+```
+
+Reference these fields with the same backticks, either after a dot (``headers.`Content-Type` ``, ``map.`>=` ``) or, where a field resolves without a leading expression (for example in a derived value inside the same `value` block), unqualified (`` `Content-Type` != null ``). They work wherever identifier fields work: derived values, `when` clauses, invariants and `ensures` clauses. The character class and byte-exact comparison are those of backtick-quoted enum literals (see Backtick-quoted enum literals); the checker does not apply the snake_case convention inside backticks. A backtick-quoted name and an unquoted name with the same content cannot both be declared in one `value` block (`eq` and `` `eq` ``); names differing by even one byte (`` `Content-Type` `` and `` `content-type` ``) are distinct.
+
+If a reference writes a bare identifier `foo` that matches no field but the referenced type declares `` `foo` ``, the checker reports an error naming the backtick-quoted form and the declaration site.
+
+Backticks are admitted at data-at-the-boundary positions (enum values, `value` block field names) and not at names of internal artefacts. Entity, variant, config, derived value, relationship, rule, trigger, invariant, contract and surface names remain identifiers. Because transition graphs live only in entity and variant bodies, they do not interact with backtick-quoted `value` fields.
 
 ### Sum types
 
@@ -516,7 +538,7 @@ enum CacheDirective { `no-cache` | `no-store` | `must-revalidate` | `max-age` }
 
 Backtick-quoted literals are values, not identifiers. They participate in equality comparison and assignment. The checker does not apply case convention rules inside backticks. Comparison is byte-exact after UTF-8 encoding; authors are responsible for using the canonical form from the external standard. Quoted and unquoted forms are distinct values with no implicit normalisation: `de_ch_1996` and `` `de-CH-1996` `` are different values.
 
-Backtick-quoted literals are permitted in enum declarations (named and inline), literal comparisons in rules and `ensures` clauses. They are not permitted in identifier positions (field names, entity names, variant names, config parameter names, derived value names, rule/trigger/invariant names). They cannot appear in arithmetic expressions.
+Backtick-quoted literals are permitted in enum declarations (named and inline), literal comparisons in rules and `ensures` clauses. They are not permitted in identifier positions other than `value` block field names (entity field names, entity names, variant names, config parameter names, derived value names, rule/trigger/invariant names). They cannot appear in arithmetic expressions.
 
 Inline enums are anonymous: they have no type identity. Two inline enum fields cannot be compared with each other, whether on the same entity or across entities; the checker reports an error. Use a named enum when values need to be compared across fields. Named enums are distinct types: a field typed `Recommendation` cannot be compared with a field typed `DayOfWeek`, even if they happen to share a literal.
 
@@ -2016,7 +2038,9 @@ A valid Allium specification must satisfy:
 
 **Enum literal validity:**
 61. Backtick-quoted enum literals must contain only printable Unicode characters (categories L, M, N, P, S) excluding backtick and whitespace
-62. Backtick-quoted literals are permitted only in enum declarations (named and inline), literal comparisons and `ensures` clauses; they are not permitted in identifier positions
+62. Backtick-quoted literals are permitted only in enum declarations (named and inline), literal comparisons and `ensures` clauses, and as `value` block field names (declaration and reference); they are not permitted in any other identifier position
+62a. Within one `value` block, a backtick-quoted field name must not equal (after stripping the backticks) another field name declared in the same block, quoted or unquoted
+62b. A bare identifier reference that matches no field but equals the content of a backtick-quoted field on the referenced `value` type produces an error naming the quoted form
 63. Backtick-quoted literals cannot appear in arithmetic expressions
 
 **Annotation validity:**
