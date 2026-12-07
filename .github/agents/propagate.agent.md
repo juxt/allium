@@ -55,7 +55,7 @@ Walks the full test obligations document. Use when the user wants comprehensive 
 
 Categories from the test-generation taxonomy:
 
-- **Entity and value type tests** — fields, types, optional (`?`) null handling, `when`-clause state-dependent presence, relationships, join lookups, equality
+- **Entity and value type tests** — fields, types, optional (`?`) null handling, `when`-clause state-dependent presence, relationships (cardinality from the declared type; a `T?` relationship implies at most one match in every state), join lookups, equality
 - **Enum tests** — comparability across named enums, membership tests, inline enum isolation
 - **Sum type tests** — variant fields, type guards, exhaustiveness, creation via variant name, base `.created` trigger narrowing
 - **Derived value and projection tests** — computation, filtering, `-> field` extraction, parameterised derived values, `now` volatility, collection operations
