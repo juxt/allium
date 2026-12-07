@@ -1,0 +1,11 @@
+# Keep the workflows' actions current, in one grouped PR a week. Security
+# fixes arrive separately as soon as an advisory is published.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
