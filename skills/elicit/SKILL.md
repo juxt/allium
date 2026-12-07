@@ -246,6 +246,7 @@ Questions to ask:
 2. "Is there anything we haven't covered?"
 3. "This rule references [X], do we need to define that, or is it external?"
 4. "Is this detail essential here, or should it live in a detailed spec?"
+5. "Can a [candidacy] have more than one [invitation]? Must it always have one?" The answer decides between `Invitation?` and `Set<Invitation>` on the relationship, and whether an invariant should require its presence.
 
 **Technique:** Take a concrete scenario and trace it through the spec. "Let's say Alice applies for the Senior Engineer role. Walk me through what happens to her candidacy."
 

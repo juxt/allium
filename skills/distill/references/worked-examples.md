@@ -204,8 +204,8 @@ entity User {
     failed_login_attempts: Integer
     locked_until: Timestamp?
 
-    reset_tokens: PasswordResetToken with user = this
-    sessions: Session with user = this
+    reset_tokens: Set<PasswordResetToken> with user = this
+    sessions: Set<Session> with user = this
 
     active_sessions: sessions where status = active
     pending_reset_tokens: reset_tokens where status = pending
@@ -579,8 +579,8 @@ entity Workspace {
     owner: User
     plan: Plan
 
-    members: WorkspaceMembership with workspace = this
-    all_projects: Project with workspace = this
+    members: Set<WorkspaceMembership> with workspace = this
+    all_projects: Set<Project> with workspace = this
 
     -- Projections
     projects: all_projects where deleted_at = null
@@ -931,7 +931,7 @@ entity Document {
 }
 
 entity Workspace {
-    all_documents: Document with workspace = this
+    all_documents: Set<Document> with workspace = this
 
     documents: all_documents where status = active
     deleted_documents: all_documents where status = deleted

@@ -12,7 +12,11 @@ Every `.allium` file starts with `-- allium: N` where N is the current language 
 
 ## Syntax distinctions that trip up models
 
-**`with` vs `where`** — `with` declares relationships (`slots: InterviewSlot with candidacy = this`), `where` filters projections (`confirmed_slots: slots where status = confirmed`). Swapping them is a type error.
+**`with` vs `where`** — `with` declares relationships (`slots: Set<InterviewSlot> with candidacy = this`), `where` filters projections (`confirmed_slots: slots where status = confirmed`). Swapping them is a type error.
+
+**Relationship cardinality is in the type** — `invitation: Invitation? with candidacy = this` is at most one, `slots: Set<InterviewSlot> with candidacy = this` is any number. Any other type on a `with` relationship is an error. The field name carries no meaning; a bare `slots: InterviewSlot with …` is a deprecated form that the checker warns about.
+
+**Entity name as collection** — An entity's name used as a value means all its instances: `for user in User where …`, `User.count`, `Ticket where status = open`. Do not pluralise (`Users` is deprecated). A variant name in value position is a discriminator tag; a variant's instances are `Node where kind = Branch`.
 
 **`transitions_to` vs `becomes`** — Both are trigger types. `transitions_to` fires when a field changes to a value from a different value, not on initial creation. `becomes` fires both on creation with that value and on transition to it. Use `becomes` when the rule should apply regardless of how the entity reached the state.
 

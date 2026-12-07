@@ -48,8 +48,8 @@ entity User {
     locked_until: Timestamp?
 
     -- Relationships
-    sessions: Session with user = this
-    reset_tokens: PasswordResetToken with user = this
+    sessions: Set<Session> with user = this
+    reset_tokens: Set<PasswordResetToken> with user = this
 
     -- Projections
     active_sessions: sessions where status = active
@@ -356,8 +356,8 @@ entity Workspace {
     owner: User
 
     -- Relationships
-    memberships: WorkspaceMembership with workspace = this
-    documents: Document with workspace = this
+    memberships: Set<WorkspaceMembership> with workspace = this
+    documents: Set<Document> with workspace = this
 
     -- Projections
     members: memberships -> user
@@ -655,8 +655,8 @@ entity Resource {
     owner: User
 
     -- Relationships
-    shares: ResourceShare with resource = this
-    invitations: ResourceInvitation with resource = this
+    shares: Set<ResourceShare> with resource = this
+    invitations: Set<ResourceInvitation> with resource = this
 
     -- Projections
     active_shares: shares where status = active
@@ -950,7 +950,7 @@ entity Workspace {
     name: String
 
     -- Relationships
-    all_documents: Document with workspace = this
+    all_documents: Set<Document> with workspace = this
 
     -- Projections (what users typically see)
     documents: all_documents where status = active
@@ -1079,10 +1079,10 @@ entity User {
     email: String
     name: String
     next_digest_at: Timestamp?
+    notification_setting: NotificationSetting    -- held: every user has exactly one
 
     -- Relationships
-    notification_setting: NotificationSetting with user = this
-    notifications: Notification with user = this
+    notifications: Set<Notification> with user = this
 
     -- Projections
     unread_notifications: notifications where status = unread
@@ -1091,8 +1091,6 @@ entity User {
 }
 
 entity NotificationSetting {
-    user: User
-
     -- Per-type email preferences
     email_on_mention: EmailFrequency
     email_on_comment: EmailFrequency
@@ -1396,7 +1394,7 @@ surface NotificationCentre {
 surface NotificationPreferences {
     facing user: User
 
-    context settings: NotificationSetting where user = user
+    let settings = user.notification_setting
 
     exposes:
         settings.email_on_mention
@@ -1417,10 +1415,23 @@ surface NotificationPreferences {
 - **Variant-specific creation rules**: Each variant has its own creation rule with appropriate fields
 - **Exhaustive kind checking**: `SendImmediateEmail` handles all variants explicitly
 - Named enum (`EmailFrequency`) shared across preference fields
-- User preferences stored as entity
+- User preferences held in an ordinary field, not found through a relationship (see below)
 - Temporal trigger for per-user digest scheduling (`when: user: User.next_digest_at <= now`)
 - Digest batching with temporal trigger
 - Surfaces with `related` clause linking notification centre to preferences
+
+**Held or found?**
+
+`User` declares its notifications and its preferences differently, and the difference is the point:
+
+```
+notification_setting: NotificationSetting               -- held
+notifications: Set<Notification> with user = this       -- found
+```
+
+A `with` relationship is found: it means "whichever notifications point back at this user", so the spec says nothing about how many exist or where they come from. Its type can promise at most one (`T?`) or any number (`Set<T>`), never exactly one, because nothing guarantees a matching entity was ever created. An ordinary field is held: `User` has exactly one `NotificationSetting`, supplied when the user is created, and every rule can read `user.notification_setting.digest_enabled` without asking whether it exists.
+
+Reach for a relationship when the related things arrive independently of the owner, as notifications do. When the owner cannot exist without the thing, hold it. Writing `NotificationSetting? with user = this` and then asserting `notification_setting != null` in an invariant states a promise the spec cannot keep: no rule creates the setting, so nothing makes the invariant true.
 
 **Why sum types here?**
 
@@ -1490,27 +1501,29 @@ entity Workspace {
     api_key: String?
 
     -- Relationships
-    documents: Document with workspace = this
-    memberships: WorkspaceMembership with workspace = this
-    usage: WorkspaceUsage with workspace = this
+    documents: Set<Document> with workspace = this
+    memberships: Set<WorkspaceMembership> with workspace = this
+
+    -- Held, not found: every workspace has exactly one usage record
+    usage: WorkspaceUsage
 
     -- Derived checks
     can_add_document: plan.has_unlimited_documents or documents.count < plan.max_documents
     can_add_member: plan.has_unlimited_members or memberships.count < plan.max_team_members
     can_use_feature(f): f in plan.features
+
+    -- Quota (null when the plan has no limit)
+    api_requests_remaining: plan.max_api_requests_per_day - usage.api_requests_today
+    has_api_quota: plan.max_api_requests_per_day != null
+    is_over_api_quota: has_api_quota and api_requests_remaining <= 0
 }
 
+-- Counters only: the limits they are measured against belong to the plan,
+-- so the quota checks live on Workspace, which holds both.
 entity WorkspaceUsage {
-    workspace: Workspace
     storage_bytes_used: Integer
     api_requests_today: Integer
     next_reset_at: Timestamp
-
-    -- Derived (null when plan has no limit)
-    api_requests_remaining:
-        workspace.plan.max_api_requests_per_day - api_requests_today
-    has_api_quota: workspace.plan.max_api_requests_per_day != null
-    is_over_api_quota: has_api_quota and api_requests_remaining <= 0
 }
 
 entity UsageEvent {
@@ -1633,7 +1646,7 @@ rule RecordApiRequest {
 
     let usage = workspace.usage
 
-    requires: not usage.is_over_api_quota
+    requires: not workspace.is_over_api_quota
 
     ensures: usage.api_requests_today = usage.api_requests_today + 1
     ensures: UsageEvent.created(
@@ -1649,7 +1662,7 @@ rule ApiRateLimitExceeded {
 
     let usage = workspace.usage
 
-    requires: usage.is_over_api_quota
+    requires: workspace.is_over_api_quota
 
     ensures: ApiRequestRejected(
         workspace: workspace,
@@ -1761,7 +1774,7 @@ surface UsageDashboard {
         workspace.usage.storage_bytes_used
         workspace.plan.max_storage_bytes
         workspace.usage.api_requests_today
-        workspace.usage.api_requests_remaining
+        workspace.api_requests_remaining
 
     provides:
         UpgradePlan(workspace, new_plan)
@@ -1776,12 +1789,12 @@ surface APIAccess {
     facing consumer: Workspace
 
     exposes:
-        consumer.usage.api_requests_remaining
+        consumer.api_requests_remaining
         consumer.plan.max_api_requests_per_day
 
     provides:
         ApiRequestReceived(consumer, endpoint)
-            when not consumer.usage.is_over_api_quota
+            when not consumer.is_over_api_quota
 
     @guarantee RateLimitEnforcement
         -- Requests beyond the daily limit receive HTTP 429 with
@@ -1794,6 +1807,7 @@ surface APIAccess {
 - Derived boolean checks for limit enforcement (`can_add_document`, `can_add_member`)
 - `requires` checking limits before actions
 - Paired rules for success/failure cases
+- Usage held in an ordinary field, with the quota checks on `Workspace`, which holds both the counters and the plan (see *Held or found?* in Pattern 5)
 - Usage tracking with events
 - Temporal trigger for daily reset (`when: usage: WorkspaceUsage.next_reset_at <= now`)
 - Plan upgrade/downgrade logic with `let` binding to capture pre-mutation state
@@ -1837,9 +1851,9 @@ entity Comment {
     status: active | deleted
 
     -- Relationships
-    mentions: CommentMention with comment = this
-    replies: Comment with reply_to = this
-    reactions: CommentReaction with comment = this
+    mentions: Set<CommentMention> with comment = this
+    replies: Set<Comment> with reply_to = this
+    reactions: Set<CommentReaction> with comment = this
 
     -- Projections
     active_replies: replies where status = active
@@ -2060,7 +2074,7 @@ surface CommentThread {
 
     context parent: Commentable
 
-    let comments = Comments where parent = parent and status = active
+    let comments = Comment where parent = parent and status = active
 
     exposes:
         for comment in comments:
@@ -2150,8 +2164,8 @@ entity User {
     last_login_at: Timestamp?
 
     -- Relationship to OAuth sessions (from external spec)
-    sessions: oauth/Session with user = this
-    identities: oauth/Identity with user = this
+    sessions: Set<oauth/Session> with user = this
+    identities: Set<oauth/Identity> with user = this
 
     -- Projections
     active_sessions: sessions where status = active
@@ -2344,8 +2358,8 @@ entity Organisation {
     stripe_customer: stripe/Customer?
 
     -- Relationships
-    subscription: Subscription with organisation = this
-    invoices: stripe/Invoice with stripe_customer = this
+    subscription: Subscription? with organisation = this
+    invoices: Set<stripe/Invoice> with stripe_customer = this
 
     -- Derived
     is_paying: subscription?.status = active
@@ -2646,7 +2660,7 @@ entity DomainModule {
     status: registered | active | suspended
 
     -- Relationships
-    event_types: EventTypeRegistration with module = this
+    event_types: Set<EventTypeRegistration> with module = this
 
     -- Projections
     active_event_types: event_types where status = active
@@ -2799,7 +2813,7 @@ surface ModuleAdministration {
     facing admin: User
 
     exposes:
-        for module in DomainModules:
+        for module in DomainModule:
             module.name
             module.version
             module.status
@@ -2807,11 +2821,11 @@ surface ModuleAdministration {
 
     provides:
         RegisterModule(module_name, version, event_types)
-        for module in DomainModules where status = active:
+        for module in DomainModule where status = active:
             SuspendModule(admin, module, reason)
             for registration in module.active_event_types:
                 DeprecateEventType(module, registration.event_name)
-        for module in DomainModules where status = suspended:
+        for module in DomainModule where status = suspended:
             ReactivateModule(admin, module)
 }
 
@@ -3045,7 +3059,7 @@ entity Document {
     deleted_by: User?
 
     -- From comments pattern
-    comments: comments/Comment with document = this
+    comments: Set<comments/Comment> with document = this
 
     -- From soft-delete pattern
     retention_expires_at: deleted_at + trash/config.retention_period

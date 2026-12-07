@@ -81,6 +81,8 @@ When making changes, consider their effect beyond the immediate construct.
 - Use `config` blocks for variable values. Do not hardcode numbers in rules.
 - Temporal triggers always need `requires` guards to prevent re-firing.
 - Use `with` for relationships, `where` for projections. Do not swap them.
+- A relationship's type states its cardinality: `T?` for at most one, `Set<T>` for any number. When converting an older bare relationship (`slots: InterviewSlot with …`), read how the spec uses it: `.count`, `for … in` and `where` mean `Set<T>`. If the name and its uses do not settle it, ask the author rather than choosing.
+- An entity's name used as a value means all its instances: `for user in User where …`, `User.count`. Do not pluralise it.
 - `transitions_to` fires on field transition only (not creation). `becomes` fires on both creation and transition. Do not swap them.
 - Capitalised pipe values are variant references. Lowercase pipe values are enum literals.
 - New entities use `.created()` in `ensures` clauses. Variant instances use the variant name.

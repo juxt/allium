@@ -822,7 +822,7 @@ Before finalising a distilled spec:
 - [ ] No programming language types (int, str, List, etc.)
 - [ ] No variable names from the code (use domain terms)
 - [ ] No infrastructure (Redis, Kafka, S3, etc.)
-- [ ] Foreign keys replaced with relationships
+- [ ] Foreign keys replaced with relationships, each typed `T?` (at most one) or `Set<T>` (any number)
 - [ ] Tokens/secrets removed (implementation of identity)
 - [ ] Timestamps use domain Duration, not timedelta/seconds
 
