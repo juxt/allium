@@ -116,6 +116,66 @@ function showInstallNoticeOnce(projectRoot) {
   return true;
 }
 
+// The oldest CLI whose language matches these skills. Raise it when the skills
+// start teaching something an older CLI would check differently, and release
+// the CLI first.
+const MINIMUM_CLI_VERSION = "3.9.0";
+
+function parseVersion(text) {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(text || "");
+  return m ? m.slice(1, 4).map(Number) : null;
+}
+
+function isOlder(a, b) {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] < b[i];
+  }
+  return false;
+}
+
+function updateCommandFor(platform) {
+  if (platform === "darwin") {
+    return "brew upgrade allium   (or: cargo install allium-cli)";
+  }
+  return "cargo install allium-cli   (or, with Homebrew: brew upgrade allium)";
+}
+
+// Once per machine and minimum version: if the installed CLI is older than the
+// skills expect, return a notice telling the model so, otherwise "". Without
+// it, the checker and the skills disagree with no explanation: an older CLI
+// misses checks the skills rely on, and the skills may teach forms it treats
+// differently. If the marker can't be saved, say nothing rather than repeat
+// the notice on every edit.
+function updateNoticeOnce() {
+  const cacheHome = process.env.XDG_CACHE_HOME || path.join(homedir(), ".cache");
+  const marker = path.join(cacheHome, "allium", `cli-update-notice-${MINIMUM_CLI_VERSION}`);
+  if (markerExists(marker)) return "";
+  let installed;
+  try {
+    installed = execFileSync("allium", ["--version"], { encoding: "utf-8", stdio: "pipe" });
+  } catch {
+    return "";
+  }
+  const version = parseVersion(installed);
+  const minimum = parseVersion(MINIMUM_CLI_VERSION);
+  if (!version || !isOlder(version, minimum)) return "";
+  if (!persistMarker(marker)) return "";
+  return [
+    `The Allium CLI on PATH is version ${version.join(".")}, but these Allium skills`,
+    `expect ${MINIMUM_CLI_VERSION} or later. Specs are still checked, but this CLI predates`,
+    "recent language changes, so its findings may not match the skills' guidance:",
+    "it may miss checks the skills rely on, or treat a newer form differently.",
+    "",
+    "ACTION: Tell the user once and offer to update it. Carry on with their task",
+    "either way, and do not change specs to suit the older CLI.",
+    "",
+    `  Suggested command for this machine (platform: ${process.platform}):`,
+    `    ${updateCommandFor(process.platform)}`,
+    "",
+    "This notice fires only once per machine, so do not raise it again afterwards.",
+  ].join("\n") + "\n";
+}
+
 let data = "";
 for await (const chunk of process.stdin) {
   data += chunk;
@@ -162,11 +222,17 @@ if (!projectRoot) {
   process.exit(0);
 }
 
+const updateNotice = updateNoticeOnce();
+
 try {
   execFileSync("allium", ["check", resolved], {
     encoding: "utf-8",
     stdio: "pipe",
   });
+  if (updateNotice) {
+    process.stderr.write(updateNotice);
+    process.exit(1);
+  }
 } catch (e) {
   if (e.code === "ENOENT") {
     // The allium binary isn't installed. Show the install notice once (per
@@ -179,6 +245,9 @@ try {
   const output = (e.stderr || "") + (e.stdout || "");
   if (output) {
     process.stderr.write(output);
+  }
+  if (updateNotice) {
+    process.stderr.write((output ? "\n" : "") + updateNotice);
   }
   process.exit(1);
 }

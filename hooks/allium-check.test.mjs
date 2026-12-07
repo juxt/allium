@@ -1,5 +1,5 @@
 import { execFileSync } from "child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, existsSync, chmodSync } from "fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, rmSync, existsSync, chmodSync } from "fs";
 import path from "path";
 import { tmpdir } from "os";
 
@@ -7,13 +7,23 @@ const hook = new URL("./allium-check.mjs", import.meta.url).pathname;
 let passed = 0;
 let failed = 0;
 
+// Tests that use the real CLI get their own cache, with the update notice
+// already marked as shown, so they neither depend on the installed version
+// nor write markers into the user's cache.
+const hermeticCache = mkdtempSync(path.join(tmpdir(), "allium-hook-cache-"));
+{
+  const v = /const MINIMUM_CLI_VERSION = "([^"]+)"/.exec(readFileSync(hook, "utf-8"))[1];
+  mkdirSync(path.join(hermeticCache, "allium"), { recursive: true });
+  writeFileSync(path.join(hermeticCache, "allium", `cli-update-notice-${v}`), "shown\n");
+}
+
 function run(input, env = {}) {
   try {
     execFileSync("node", [hook], {
       input: JSON.stringify(input),
       encoding: "utf-8",
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, ...env },
+      env: { ...process.env, XDG_CACHE_HOME: hermeticCache, ...env },
     });
     return { status: 0, stderr: "" };
   } catch (e) {
@@ -783,7 +793,83 @@ if (!runningAsRoot) {
 }
 chmodSync(roProject, 0o700);
 
+// --- CLI older than the skills expect: one-time update notice ---
+// A fake `allium` on PATH reports a chosen version and passes or fails `check`.
+
+console.log("\nCLI older than the skills expect — one-time update notice:");
+
+const minimumVersion = /const MINIMUM_CLI_VERSION = "([^"]+)"/.exec(
+  readFileSync(hook, "utf-8"),
+)[1];
+
+function fakeCli(version, checkExit = 0) {
+  const dir = mkdtempSync(path.join(tmpdir(), "allium-hook-fakecli-"));
+  const bin = path.join(dir, "allium");
+  writeFileSync(
+    bin,
+    [
+      "#!/bin/sh",
+      `if [ "$1" = "--version" ]; then echo "allium ${version} (language versions: 1, 2, 3)"; exit 0; fi`,
+      checkExit === 0 ? "exit 0" : `echo '{"diagnostics":["fake finding"]}'; exit ${checkExit}`,
+      "",
+    ].join("\n"),
+  );
+  chmodSync(bin, 0o755);
+  return dir;
+}
+
+function runWithCli(cliDir, cache) {
+  try {
+    execFileSync(process.execPath, [hook], {
+      input: JSON.stringify({ tool_input: { file_path: validFile } }),
+      encoding: "utf-8",
+      stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, PATH: `${cliDir}:/bin:/usr/bin`, CLAUDE_PROJECT_ROOT: projectRoot, XDG_CACHE_HOME: cache },
+    });
+    return { status: 0, stderr: "" };
+  } catch (e) {
+    return { status: e.status, stderr: e.stderr || "" };
+  }
+}
+
+const oldCli = fakeCli("3.5.3");
+const oldCache = mkdtempSync(path.join(tmpdir(), "allium-hook-cache-"));
+const old1 = runWithCli(oldCli, oldCache);
+assert("older CLI surfaces the update notice (exit 1)", old1.status, 1);
+assert("notice names the installed version", old1.stderr.includes("version 3.5.3"), true);
+assert("notice names the version the skills expect", old1.stderr.includes(`expect ${minimumVersion} or later`), true);
+assert("notice carries an update command", /brew upgrade allium|cargo install allium-cli/.test(old1.stderr), true);
+assert("notice says not to bend specs to the older CLI", /do not change specs to suit the older CLI/.test(old1.stderr), true);
+const old2 = runWithCli(oldCli, oldCache);
+assert("update notice fires only once (exit 0)", old2.status, 0);
+assert("later edit emits nothing", old2.stderr, "");
+
+const failingOldCli = fakeCli("3.5.3", 1);
+const failingCache = mkdtempSync(path.join(tmpdir(), "allium-hook-cache-"));
+const fail1 = runWithCli(failingOldCli, failingCache);
+assert("older CLI with findings exits 1", fail1.status, 1);
+assert("findings are still reported", fail1.stderr.includes("fake finding"), true);
+assert("update notice follows the findings", fail1.stderr.indexOf("fake finding") < fail1.stderr.indexOf("expect "), true);
+
+const currentCli = fakeCli(minimumVersion);
+const currentCache = mkdtempSync(path.join(tmpdir(), "allium-hook-cache-"));
+const current = runWithCli(currentCli, currentCache);
+assert("CLI at the minimum version draws no notice (exit 0)", current.status, 0);
+assert("CLI at the minimum version emits nothing", current.stderr, "");
+
+const newerCli = fakeCli("99.0.0");
+const newer = runWithCli(newerCli, currentCache);
+assert("newer CLI draws no notice (exit 0)", newer.status, 0);
+
+const blockedUpdate = runWithCli(oldCli, blockedCache);
+assert("unsaveable marker suppresses the update notice (exit 0)", blockedUpdate.status, 0);
+
+for (const dir of [oldCli, oldCache, failingOldCli, failingCache, currentCli, currentCache, newerCli]) {
+  rmSync(dir, { recursive: true });
+}
+
 // Clean up
+rmSync(hermeticCache, { recursive: true });
 rmSync(emptyPathDir, { recursive: true });
 rmSync(noticeCache, { recursive: true });
 rmSync(freshCache, { recursive: true });
