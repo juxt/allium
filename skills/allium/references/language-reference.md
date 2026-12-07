@@ -102,7 +102,6 @@ Indentation is significant. Blocks opened by a colon (`:`) after `for`, `if`, `e
 
 - **PascalCase**: entity names, variant names, rule names, trigger names, actor names, surface names, contract names, invariant names (`InterviewSlot`, `CandidateSelectsSlot`, `DeterministicEvaluation`, `Purity`)
 - **snake_case**: field names, config parameters, derived values, enum literals, relationship names (`expires_at`, `max_login_attempts`, `pending`). Enum literals that reference external standards may use backtick-quoted forms containing characters outside the snake_case set (`` `de-CH-1996` ``, `` `no-cache` ``)
-- **Entity collections**: natural English plurals of the entity name (`Users`, `Documents`, `Candidacies`)
 
 ---
 
@@ -239,8 +238,8 @@ entity Candidacy {
     status: pending | active | completed | cancelled
 
     -- Relationships (navigate to related entities)
-    invitation: Invitation with candidacy = this
-    slots: InterviewSlot with candidacy = this
+    invitation: Invitation? with candidacy = this
+    slots: Set<InterviewSlot> with candidacy = this
 
     -- Projections (filtered subsets)
     confirmed_slots: slots where status = confirmed
@@ -312,7 +311,7 @@ ensures: MentionNotification.created(user: recipient, comment: comment, mentione
 rule ProcessLeaf {
     when: ProcessNode(node)
     requires: node.kind = Leaf
-    ensures: Results.created(data: node.data + node.log)
+    ensures: Result.created(data: node.data + node.log)
 }
 
 -- if guard: branch-level narrowing
@@ -322,11 +321,11 @@ rule ProcessNode {
         if node.kind = Branch:
             for child in node.children: ProcessNode(child)
         else:
-            Results.created(data: node.data + node.log)
+            Result.created(data: node.data + node.log)
 }
 ```
 
-Accessing variant-specific fields outside a type guard is an error. Sum types guarantee exhaustiveness (all variants declared upfront), mutual exclusivity (exactly one variant), type safety (variant fields only within guards) and automatic discrimination (set on creation).
+Accessing variant-specific fields outside a type guard is an error. A discriminator test in a `where` filter narrows its binding in the same way, so `Node where kind = Branch` is the set of all `Branch` instances and its elements expose `children`. Sum types guarantee exhaustiveness (all variants declared upfront), mutual exclusivity (exactly one variant), type safety (variant fields only within guards) and automatic discrimination (set on creation).
 
 A `.created` trigger on the base entity fires when any variant is created. The bound variable holds the specific variant instance, and type guards can narrow it:
 
@@ -588,32 +587,36 @@ role: Role
 
 ### Relationships
 
-Always use singular entity names; the relationship name indicates plurality:
+A relationship states its cardinality in its declared type, as any other field does:
 
 ```
--- One-to-one (singular relationship name)
-invitation: Invitation with candidacy = this
+-- At most one
+invitation: Invitation? with candidacy = this
 
--- One-to-many (plural relationship name, but singular entity name)
-slots: InterviewSlot with candidacy = this
-feedback_requests: FeedbackRequest with interview = this
+-- Any number
+slots: Set<InterviewSlot> with candidacy = this
+feedback_requests: Set<FeedbackRequest> with interview = this
 
 -- Self-referential
-replies: Comment with reply_to = this
+replies: Set<Comment> with reply_to = this
 ```
 
 The `with X = this` syntax declares a relationship by naming the field on the related entity that points back. `this` refers to the enclosing entity instance. The syntax is the same whether the relationship is one-to-one, one-to-many or self-referential.
 
-The relationship name determines the cardinality:
+The declared type is one of two forms over an entity or variant `T`:
 
-- **Singular name** (e.g., `invitation`) — at most one related entity. The value is the entity instance, or `null` if none exists. Equivalent to `T?`. If multiple entities match a singular relationship, the specification is in error and the checker should report it.
-- **Plural name** (e.g., `slots`) — zero or more related entities. The value is a collection, empty if none exist.
+- **`T?`** (e.g., `invitation`): at most one related entity. The value is the entity instance, or `null` if none exists. This carries an implied invariant: in every reachable state, at most one entity matches the predicate. Tools check it wherever invariants are checked.
+- **`Set<T>`** (e.g., `slots`): zero or more related entities. The value is a collection, empty if none exist.
+
+Any other type on a `with` relationship, such as `List<T>`, `Sequence<T>` or `Set<T>?`, is an error. The field name carries no meaning: `slot_list: Set<InterviewSlot> with candidacy = this` is as valid as `slots`. A spec that needs exactly one related entity declares `T?` and states the presence as an entity-level invariant (`invariant HasSettings { notification_setting != null }`).
 
 Relationships currently produce `Set` (unordered). The declaration syntax for ordered relationships (which would produce `Sequence`) is pending a follow-up ALP. The semantic model for ordered collections is defined; see [Collection operations](#collection-operations) for the type-level rules.
 
+**Older specs.** Earlier v3 specs wrote relationships without a cardinality (`slots: InterviewSlot with candidacy = this`) and let the English plural of the field name decide it. That form remains valid and keeps its old meaning, but the checker warns and offers the explicit form: `T?` for a singular name, `Set<T>` for a plural one. Where the name is neither clearly singular nor plural, look at how the spec uses it (`.count`, `for … in` and `where` mean a collection) and choose.
+
 ### Projections
 
-Named filtered views of relationships:
+Named filtered views of relationships. A projection takes the collection type of its source: a `where` filter over a `Set<T>` is a `Set<T>`, and over a `Sequence<T>` a `Sequence<T>`. Projection types are inferred, never declared, and `where` on a single-valued source (`T` or `T?`) is a type error.
 
 ```
 -- Simple status filter
@@ -730,7 +733,7 @@ A `for` clause applies the rule body once per element in a collection. The bindi
 ```
 rule ProcessDigests {
     when: schedule: DigestSchedule.next_run_at <= now
-    for user in Users where notification_setting.digest_enabled:
+    for user in User where notification_setting.digest_enabled:
         let settings = user.notification_setting
         ensures: DigestBatch.created(user: user, ...)
 }
@@ -1003,7 +1006,7 @@ order.tracking_number         -- valid when requires: order.status = shipped
 
 -- Self-reference
 this                                        -- the instance being defined or identified
-replies: Comment with reply_to = this       -- all Comments whose reply_to is this entity
+replies: Set<Comment> with reply_to = this  -- every Comment whose reply_to is this entity
 ```
 
 `this` refers to the instance of the enclosing type. It is valid in two contexts:
@@ -1260,7 +1263,7 @@ A relationship declaration says "these are the InterviewSlots that belong to thi
 
 ```
 -- Relationship: declares which InterviewSlots belong to this Candidacy
-slots: InterviewSlot with candidacy = this
+slots: Set<InterviewSlot> with candidacy = this
 
 -- Projection: of those slots, keep the confirmed ones
 confirmed_slots: slots where status = confirmed
@@ -1279,26 +1282,31 @@ context assignment: SlotConfirmation where interviewer = viewer
 User where role = admin
 
 -- Iteration (where)
-for user in Users where notification_setting.digest_enabled:
+for user in User where notification_setting.digest_enabled:
 
 -- Surface let binding (where)
-let comments = Comments where parent = parent and status = active
+let comments = Comment where parent = parent and status = active
 ```
 
 Both `with` and `where` predicates support the same expression language as `requires` clauses: field navigation (including chained), comparisons, arithmetic, boolean combinators (`and`, `or`, `not`), bare boolean expressions and `in` for set membership. `where notification_setting.digest_enabled` and `where notification_setting.digest_enabled = true` are equivalent.
 
 ### Entity collections
 
-The pluralised type name refers to all instances of that entity:
+An entity's name, used where a value is expected, means all its instances. It is most often filtered with `where`:
 
 ```
-for user in Users where notification_setting.digest_enabled:
+let open = Ticket where status = open
+for user in User where notification_setting.digest_enabled:
     ...
 ```
 
-`Users` means all instances of `User`. Use natural English plurals: `Users`, `Documents`, `Workspaces`, `Candidacies`.
+The collection has type `Set<T>` and every collection operation applies to it: `User.count`, `User.any(u => u.is_admin)`, `u in User`, `for account in Account:`. A qualified name from an imported module works the same way: `for t in alias/Ticket where status = open`.
 
-Entity collections are typically used in rule-level `for` clauses and surface `let` bindings to iterate or filter across all instances of a type.
+What a capitalised name means in value position depends only on what it is declared as. An entity name, internal or external, means its instances. A variant name means its discriminator tag, as in `node.kind = Branch`; the instances of a variant are written `Node where kind = Branch`. Type positions are unchanged: `T.created(...)` creates an entity, `T{...}` is a join lookup, and trigger bindings, `given`, `facing`, `context` and type arguments name the type.
+
+Entity collections are typically used in rule-level `for` clauses, surface `let` bindings and top-level invariants.
+
+**Older specs.** Earlier v3 specs wrote the collection as the English plural of the entity name (`Users`, `Candidacies`). The plural still resolves to its declared entity, but the checker warns and offers the entity name in its place (`for user in Users` becomes `for user in User`). A capitalised name that resolves to no declared entity, such as `People` in a spec that declares `Person`, draws a warning as an unknown entity.
 
 ---
 
@@ -1312,20 +1320,20 @@ Top-level invariants assert properties over entity collections. They appear in t
 
 ```
 invariant NonNegativeBalance {
-    for account in Accounts:
+    for account in Account:
         account.balance >= 0
 }
 
 invariant NoOverlappingInterviews {
-    for a in Interviews:
-        for b in Interviews:
+    for a in Interview:
+        for b in Interview:
             a != b and a.candidate = b.candidate
                 implies not (a.start < b.end and b.start < a.end)
 }
 
 invariant UniqueEmail {
-    for a in Users:
-        for b in Users:
+    for a in User:
+        for b in User:
             a != b implies a.email != b.email
 }
 ```
@@ -1385,7 +1393,7 @@ Invariant expressions must be pure:
 
 Invariants are logical assertions over entity state, not runtime checks. Checking frequency and strategy are tooling concerns: PBT checks invariants after rule sequences, the model checker checks exhaustively, the trace validator checks against reconstructed state.
 
-Invariant expressions that reference `when`-qualified fields must scope their quantification to qualifying states. `for o in Orders: o.tracking_number != null` is an error if `tracking_number` carries a `when` clause, because the field does not exist in all states. Use a guard: `for o in Orders: o.status in {shipped, delivered} implies o.tracking_number != null`.
+Invariant expressions that reference `when`-qualified fields must scope their quantification to qualifying states. `for o in Order: o.tracking_number != null` is an error if `tracking_number` carries a `when` clause, because the field does not exist in all states. Use a guard: `for o in Order: o.status in {shipped, delivered} implies o.tracking_number != null`.
 
 ### Prose-only vs expression-bearing invariants
 
@@ -1644,7 +1652,7 @@ rule AuditLogin {
 rule NotifyOnFeedbackSubmitted {
     when: feedback/Request.status transitions_to submitted
     ensures:
-        for admin in Users where role = admin:
+        for admin in User where role = admin:
             Notification.created(to: admin, template: feedback_received)
 }
 ```
@@ -1908,7 +1916,11 @@ A valid Allium specification must satisfy:
 **Structural validity:**
 1. All referenced entities and values exist (internal, external or imported)
 2. All entity fields have defined types
-3. All relationships reference valid entities (singular names) and include a backreference to `this` in their `with` predicate. `with` is used for relationship declarations and must reference `this`; `where` is used for filtering (projections, iteration, surface context, actor identification, surface `let`) and must not reference `this`
+3. All relationships reference a declared entity or variant and include a backreference to `this` in their `with` predicate. `with` is used for relationship declarations and must reference `this`; `where` is used for filtering (projections, iteration, surface context, actor identification, surface `let`) and must not reference `this`
+3a. A relationship's declared type is `T?` (at most one) or `Set<T>` (any number). Any other type on a `with` relationship, including `List<T>`, `Sequence<T>` and `Set<T>?`, is an error (`allium.relationship.invalidType`)
+3b. A `T?` relationship matches at most one entity in every reachable state (implied invariant, checked wherever invariants are checked)
+3c. An entity name in value position denotes all its instances, of type `Set<T>`. A variant name in value position denotes its discriminator tag. Named enum, value type, actor, contract, surface and rule names are not values
+3d. A `where` projection has the collection type of its source; `where` on a single-valued source is a type error
 4. All rules have at least one trigger and at least one ensures clause
 5. All triggers are valid (external stimulus, state transition, state becomes, entity creation, temporal, derived or chained)
 6. All rules sharing a trigger name must use the same parameter count and positional types. Parameter binding names may differ between rules. Optional parameters (typed `T?`) may be omitted at call sites; omitted optional parameters bind to `null`
@@ -2007,7 +2019,7 @@ A valid Allium specification must satisfy:
 54. Invariant expressions must evaluate to a boolean type
 55. Invariant expressions must not contain side-effecting operations (`.add()`, `.remove()`, `.created()`, trigger emissions)
 56. Invariant expressions must not reference `now` (volatile; stored timestamp fields are permitted)
-57. Entity collection references in top-level invariants must correspond to declared entity types
+57. Names used as collections in top-level invariants must resolve to declared entity types
 
 **Ordered collection validity:**
 58. `.first` and `.last` on unordered collections (`Set`) produce a warning in the current version, becoming a hard error in the next version
@@ -2051,6 +2063,9 @@ The checker should warn (but not error) on:
 - Diamond dependency conflicts in config overrides
 - Tautological invariant (off by default, opt-in): an expression-bearing invariant whose assertion is provably true given lifecycle analysis from `when` clauses and transition reachability
 - `.first` or `.last` on unordered collections (warning in current version, error in next)
+- A relationship declared with a bare type (`slots: InterviewSlot with …`), whose cardinality comes from the field name (`allium.relationship.implicitCardinality`; the fix writes `T?` or `Set<T>`)
+- A pluralised entity name used as a collection (`Users`), which resolves to its entity (`allium.collection.pluralName`; the fix writes `User`)
+- A capitalised name where a collection is expected that resolves to no declared entity (`allium.collection.unknownEntity`)
 
 ---
 
@@ -2183,8 +2198,8 @@ ensures: deadline = now + config.confirmation_deadline
 | **Variant** | One alternative in a sum type, declared with `variant X : Base { ... }` |
 | **Type Guard** | Condition (`requires:` or `if`) that narrows to a variant, unlocking its fields |
 | **Field** | Data stored on an entity or value |
-| **Relationship** | Navigation from one entity to related entities. Unordered relationships produce `Set`; ordered relationships produce `Sequence`. Declaration syntax for ordered relationships is pending |
-| **Projection** | A filtered view of a relationship. Preserves the ordering of the source collection: a projection of a `Sequence` is a `Sequence` |
+| **Relationship** | Navigation from one entity to related entities, declared with `with` and a predicate on `this`. The declared type states the cardinality: `T?` for at most one, `Set<T>` for any number. Declaration syntax for ordered relationships, which would produce `Sequence`, is pending |
+| **Projection** | A filtered view of a relationship or collection, with the collection type of its source. Preserves the ordering of the source collection: a projection of a `Sequence` is a `Sequence` |
 | **Sequence** | Ordered collection type that will be produced by ordered relationships and their projections when declaration syntax is introduced (pending follow-up ALP). A subtype of `Set`: assignable where an unordered collection is expected, but not the reverse. Distinct from `List<T>`, which is a compound field type declared explicitly. Ordering propagates through `where` and field extraction; set arithmetic (`+`, `-`) and `.unique` produce unordered results |
 | **Ordered collection** | A collection whose elements have a meaningful sequence (intrinsic order). `Sequence` and `List<T>` are the two ordered collection types. `.first`, `.last` and deterministic `for` iteration are restricted to ordered collections |
 | **Derived Value** | A computed value based on other fields |
@@ -2204,7 +2219,7 @@ ensures: deadline = now + config.confirmation_deadline
 | **Default** | A named entity instance used as seed data or base configuration |
 | **Deferred Specification** | Complex logic defined in a separate file |
 | **Open Question** | An unresolved design decision |
-| **Entity Collection** | Pluralised type name referring to all instances of that entity (e.g., `Users` for all `User` instances) |
+| **Entity Collection** | An entity's name used as a value, meaning all its instances (e.g., `User where role = admin`, `User.count`) |
 | **Exists** | Keyword for checking entity existence (`exists x`) or asserting removal (`not exists x`) |
 | **`within`** | Clause in actor declarations that names the required context type; also a keyword in `identified_by` expressions that resolves to the surface's context entity |
 | **`this`** | The instance of the enclosing type; valid in entity declarations and actor `identified_by` expressions |

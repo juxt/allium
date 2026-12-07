@@ -74,8 +74,8 @@ entity Candidacy {
     retry_count: Integer
 
     -- Relationships
-    invitation: Invitation with candidacy = this         -- one-to-one
-    slots: InterviewSlot with candidacy = this           -- one-to-many
+    invitation: Invitation? with candidacy = this        -- at most one
+    slots: Set<InterviewSlot> with candidacy = this      -- any number
 
     -- Projections
     confirmed_slots: slots where status = confirmed
@@ -86,6 +86,8 @@ entity Candidacy {
     has_expired: invitation.expires_at <= now
 }
 ```
+
+A relationship's type states its cardinality: `T?` for at most one, `Set<T>` for any number. The field name carries no meaning. An entity's name used as a value means all its instances: `User where role = admin`, `User.count`.
 
 ### External entity
 
@@ -169,7 +171,7 @@ A `for` clause applies the rule body once per element in a collection:
 ```
 rule ProcessDigests {
     when: schedule: DigestSchedule.next_run_at <= now
-    for user in Users where notification_setting.digest_enabled:
+    for user in User where notification_setting.digest_enabled:
         let settings = user.notification_setting
         ensures: DigestBatch.created(user: user, ...)
 }
@@ -270,7 +272,7 @@ default Role viewer = { name: "viewer", permissions: { "documents.read" } }
 
 ```allium
 invariant NonNegativeBalance {
-    for account in Accounts:
+    for account in Account:
         account.balance >= 0
 }
 ```

@@ -48,8 +48,8 @@ entity User {
     locked_until: Timestamp?
 
     -- Relationships
-    sessions: Session with user = this
-    reset_tokens: PasswordResetToken with user = this
+    sessions: Set<Session> with user = this
+    reset_tokens: Set<PasswordResetToken> with user = this
 
     -- Projections
     active_sessions: sessions where status = active
@@ -356,8 +356,8 @@ entity Workspace {
     owner: User
 
     -- Relationships
-    memberships: WorkspaceMembership with workspace = this
-    documents: Document with workspace = this
+    memberships: Set<WorkspaceMembership> with workspace = this
+    documents: Set<Document> with workspace = this
 
     -- Projections
     members: memberships -> user
@@ -655,8 +655,8 @@ entity Resource {
     owner: User
 
     -- Relationships
-    shares: ResourceShare with resource = this
-    invitations: ResourceInvitation with resource = this
+    shares: Set<ResourceShare> with resource = this
+    invitations: Set<ResourceInvitation> with resource = this
 
     -- Projections
     active_shares: shares where status = active
@@ -950,7 +950,7 @@ entity Workspace {
     name: String
 
     -- Relationships
-    all_documents: Document with workspace = this
+    all_documents: Set<Document> with workspace = this
 
     -- Projections (what users typically see)
     documents: all_documents where status = active
@@ -1081,13 +1081,15 @@ entity User {
     next_digest_at: Timestamp?
 
     -- Relationships
-    notification_setting: NotificationSetting with user = this
-    notifications: Notification with user = this
+    notification_setting: NotificationSetting? with user = this
+    notifications: Set<Notification> with user = this
 
     -- Projections
     unread_notifications: notifications where status = unread
     pending_email_notifications: notifications where email_status = pending
     recent_pending_notifications: notifications where email_status = pending and created_at >= now - config.digest_window
+
+    invariant HasNotificationSetting { notification_setting != null }
 }
 
 entity NotificationSetting {
@@ -1490,14 +1492,16 @@ entity Workspace {
     api_key: String?
 
     -- Relationships
-    documents: Document with workspace = this
-    memberships: WorkspaceMembership with workspace = this
-    usage: WorkspaceUsage with workspace = this
+    documents: Set<Document> with workspace = this
+    memberships: Set<WorkspaceMembership> with workspace = this
+    usage: WorkspaceUsage? with workspace = this
 
     -- Derived checks
     can_add_document: plan.has_unlimited_documents or documents.count < plan.max_documents
     can_add_member: plan.has_unlimited_members or memberships.count < plan.max_team_members
     can_use_feature(f): f in plan.features
+
+    invariant HasUsage { usage != null }
 }
 
 entity WorkspaceUsage {
@@ -1837,9 +1841,9 @@ entity Comment {
     status: active | deleted
 
     -- Relationships
-    mentions: CommentMention with comment = this
-    replies: Comment with reply_to = this
-    reactions: CommentReaction with comment = this
+    mentions: Set<CommentMention> with comment = this
+    replies: Set<Comment> with reply_to = this
+    reactions: Set<CommentReaction> with comment = this
 
     -- Projections
     active_replies: replies where status = active
@@ -2060,7 +2064,7 @@ surface CommentThread {
 
     context parent: Commentable
 
-    let comments = Comments where parent = parent and status = active
+    let comments = Comment where parent = parent and status = active
 
     exposes:
         for comment in comments:
@@ -2150,8 +2154,8 @@ entity User {
     last_login_at: Timestamp?
 
     -- Relationship to OAuth sessions (from external spec)
-    sessions: oauth/Session with user = this
-    identities: oauth/Identity with user = this
+    sessions: Set<oauth/Session> with user = this
+    identities: Set<oauth/Identity> with user = this
 
     -- Projections
     active_sessions: sessions where status = active
@@ -2344,8 +2348,8 @@ entity Organisation {
     stripe_customer: stripe/Customer?
 
     -- Relationships
-    subscription: Subscription with organisation = this
-    invoices: stripe/Invoice with stripe_customer = this
+    subscription: Subscription? with organisation = this
+    invoices: Set<stripe/Invoice> with stripe_customer = this
 
     -- Derived
     is_paying: subscription?.status = active
@@ -2646,7 +2650,7 @@ entity DomainModule {
     status: registered | active | suspended
 
     -- Relationships
-    event_types: EventTypeRegistration with module = this
+    event_types: Set<EventTypeRegistration> with module = this
 
     -- Projections
     active_event_types: event_types where status = active
@@ -2799,7 +2803,7 @@ surface ModuleAdministration {
     facing admin: User
 
     exposes:
-        for module in DomainModules:
+        for module in DomainModule:
             module.name
             module.version
             module.status
@@ -2807,11 +2811,11 @@ surface ModuleAdministration {
 
     provides:
         RegisterModule(module_name, version, event_types)
-        for module in DomainModules where status = active:
+        for module in DomainModule where status = active:
             SuspendModule(admin, module, reason)
             for registration in module.active_event_types:
                 DeprecateEventType(module, registration.event_name)
-        for module in DomainModules where status = suspended:
+        for module in DomainModule where status = suspended:
             ReactivateModule(admin, module)
 }
 
@@ -3045,7 +3049,7 @@ entity Document {
     deleted_by: User?
 
     -- From comments pattern
-    comments: comments/Comment with document = this
+    comments: Set<comments/Comment> with document = this
 
     -- From soft-delete pattern
     retention_expires_at: deleted_at + trash/config.retention_period
