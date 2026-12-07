@@ -336,7 +336,7 @@ The panel operates in two modes. [Reviews](https://github.com/juxt/allium/blob/p
 
 ## Feedback
 
-We'd love to hear how you get on with Allium. Success stories, rough edges, missing features, things that surprised you. Drop us a line at [info@juxt.pro](mailto:info@juxt.pro) or [raise an issue](https://github.com/juxt/allium/issues) if you have a specific request.
+We'd love to hear how you get on with Allium. Success stories, rough edges, missing features, things that surprised you. Drop us a line at [info@juxt.pro](mailto:info@juxt.pro) or [raise an issue](https://github.com/juxt/allium/issues) if you have a specific request. To contribute a change, start with the [contributing guide](CONTRIBUTING.md).
 
 ## About the name
 
