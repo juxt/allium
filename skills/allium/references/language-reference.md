@@ -608,7 +608,7 @@ The declared type is one of two forms over an entity or variant `T`:
 - **`T?`** (e.g., `invitation`): at most one related entity. The value is the entity instance, or `null` if none exists. This carries an implied invariant: in every reachable state, at most one entity matches the predicate. Tools check it wherever invariants are checked.
 - **`Set<T>`** (e.g., `slots`): zero or more related entities. The value is a collection, empty if none exist.
 
-Any other type on a `with` relationship, such as `List<T>`, `Sequence<T>` or `Set<T>?`, is an error. The field name carries no meaning: `slot_list: Set<InterviewSlot> with candidacy = this` is as valid as `slots`. A spec that needs exactly one related entity declares `T?` and states the presence as an entity-level invariant (`invariant HasSettings { notification_setting != null }`).
+Any other type on a `with` relationship, such as `List<T>`, `Sequence<T>` or `Set<T>?`, is an error. The field name carries no meaning: `slot_list: Set<InterviewSlot> with candidacy = this` is as valid as `slots`. A relationship cannot promise exactly one, because nothing guarantees a matching entity was ever created. When the owner always has exactly one, hold it in an ordinary field instead (`notification_setting: NotificationSetting`), which means exactly one and is supplied when the owner is created. See *Held or found?* in the patterns.
 
 Relationships currently produce `Set` (unordered). The declaration syntax for ordered relationships (which would produce `Sequence`) is pending a follow-up ALP. The semantic model for ordered collections is defined; see [Collection operations](#collection-operations) for the type-level rules.
 

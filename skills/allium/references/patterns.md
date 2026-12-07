@@ -1079,22 +1079,18 @@ entity User {
     email: String
     name: String
     next_digest_at: Timestamp?
+    notification_setting: NotificationSetting    -- held: every user has exactly one
 
     -- Relationships
-    notification_setting: NotificationSetting? with user = this
     notifications: Set<Notification> with user = this
 
     -- Projections
     unread_notifications: notifications where status = unread
     pending_email_notifications: notifications where email_status = pending
     recent_pending_notifications: notifications where email_status = pending and created_at >= now - config.digest_window
-
-    invariant HasNotificationSetting { notification_setting != null }
 }
 
 entity NotificationSetting {
-    user: User
-
     -- Per-type email preferences
     email_on_mention: EmailFrequency
     email_on_comment: EmailFrequency
@@ -1398,7 +1394,7 @@ surface NotificationCentre {
 surface NotificationPreferences {
     facing user: User
 
-    context settings: NotificationSetting where user = user
+    let settings = user.notification_setting
 
     exposes:
         settings.email_on_mention
@@ -1419,10 +1415,23 @@ surface NotificationPreferences {
 - **Variant-specific creation rules**: Each variant has its own creation rule with appropriate fields
 - **Exhaustive kind checking**: `SendImmediateEmail` handles all variants explicitly
 - Named enum (`EmailFrequency`) shared across preference fields
-- User preferences stored as entity
+- User preferences held in an ordinary field, not found through a relationship (see below)
 - Temporal trigger for per-user digest scheduling (`when: user: User.next_digest_at <= now`)
 - Digest batching with temporal trigger
 - Surfaces with `related` clause linking notification centre to preferences
+
+**Held or found?**
+
+`User` declares its notifications and its preferences differently, and the difference is the point:
+
+```
+notification_setting: NotificationSetting               -- held
+notifications: Set<Notification> with user = this       -- found
+```
+
+A `with` relationship is found: it means "whichever notifications point back at this user", so the spec says nothing about how many exist or where they come from. Its type can promise at most one (`T?`) or any number (`Set<T>`), never exactly one, because nothing guarantees a matching entity was ever created. An ordinary field is held: `User` has exactly one `NotificationSetting`, supplied when the user is created, and every rule can read `user.notification_setting.digest_enabled` without asking whether it exists.
+
+Reach for a relationship when the related things arrive independently of the owner, as notifications do. When the owner cannot exist without the thing, hold it. Writing `NotificationSetting? with user = this` and then asserting `notification_setting != null` in an invariant states a promise the spec cannot keep: no rule creates the setting, so nothing makes the invariant true.
 
 **Why sum types here?**
 
@@ -1494,27 +1503,27 @@ entity Workspace {
     -- Relationships
     documents: Set<Document> with workspace = this
     memberships: Set<WorkspaceMembership> with workspace = this
-    usage: WorkspaceUsage? with workspace = this
+
+    -- Held, not found: every workspace has exactly one usage record
+    usage: WorkspaceUsage
 
     -- Derived checks
     can_add_document: plan.has_unlimited_documents or documents.count < plan.max_documents
     can_add_member: plan.has_unlimited_members or memberships.count < plan.max_team_members
     can_use_feature(f): f in plan.features
 
-    invariant HasUsage { usage != null }
+    -- Quota (null when the plan has no limit)
+    api_requests_remaining: plan.max_api_requests_per_day - usage.api_requests_today
+    has_api_quota: plan.max_api_requests_per_day != null
+    is_over_api_quota: has_api_quota and api_requests_remaining <= 0
 }
 
+-- Counters only: the limits they are measured against belong to the plan,
+-- so the quota checks live on Workspace, which holds both.
 entity WorkspaceUsage {
-    workspace: Workspace
     storage_bytes_used: Integer
     api_requests_today: Integer
     next_reset_at: Timestamp
-
-    -- Derived (null when plan has no limit)
-    api_requests_remaining:
-        workspace.plan.max_api_requests_per_day - api_requests_today
-    has_api_quota: workspace.plan.max_api_requests_per_day != null
-    is_over_api_quota: has_api_quota and api_requests_remaining <= 0
 }
 
 entity UsageEvent {
@@ -1637,7 +1646,7 @@ rule RecordApiRequest {
 
     let usage = workspace.usage
 
-    requires: not usage.is_over_api_quota
+    requires: not workspace.is_over_api_quota
 
     ensures: usage.api_requests_today = usage.api_requests_today + 1
     ensures: UsageEvent.created(
@@ -1653,7 +1662,7 @@ rule ApiRateLimitExceeded {
 
     let usage = workspace.usage
 
-    requires: usage.is_over_api_quota
+    requires: workspace.is_over_api_quota
 
     ensures: ApiRequestRejected(
         workspace: workspace,
@@ -1765,7 +1774,7 @@ surface UsageDashboard {
         workspace.usage.storage_bytes_used
         workspace.plan.max_storage_bytes
         workspace.usage.api_requests_today
-        workspace.usage.api_requests_remaining
+        workspace.api_requests_remaining
 
     provides:
         UpgradePlan(workspace, new_plan)
@@ -1780,12 +1789,12 @@ surface APIAccess {
     facing consumer: Workspace
 
     exposes:
-        consumer.usage.api_requests_remaining
+        consumer.api_requests_remaining
         consumer.plan.max_api_requests_per_day
 
     provides:
         ApiRequestReceived(consumer, endpoint)
-            when not consumer.usage.is_over_api_quota
+            when not consumer.is_over_api_quota
 
     @guarantee RateLimitEnforcement
         -- Requests beyond the daily limit receive HTTP 429 with
@@ -1798,6 +1807,7 @@ surface APIAccess {
 - Derived boolean checks for limit enforcement (`can_add_document`, `can_add_member`)
 - `requires` checking limits before actions
 - Paired rules for success/failure cases
+- Usage held in an ordinary field, with the quota checks on `Workspace`, which holds both the counters and the plan (see *Held or found?* in Pattern 5)
 - Usage tracking with events
 - Temporal trigger for daily reset (`when: usage: WorkspaceUsage.next_reset_at <= now`)
 - Plan upgrade/downgrade logic with `let` binding to capture pre-mutation state
