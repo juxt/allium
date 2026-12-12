@@ -50,7 +50,7 @@ function installCommandFor(platform) {
 
 // On the first .allium edit where the CLI is absent, surface a one-time notice
 // instructing the model to offer to install it. Returns true if the notice was
-// emitted (caller should exit non-zero so the hook framework forwards stderr to
+// emitted (caller should exit with REPORT_EXIT so the host forwards stderr to
 // the model), false if it was already shown before (caller should exit cleanly).
 function showInstallNoticeOnce(projectRoot) {
   const cacheMarker = installNoticeMarkerPath();
@@ -192,6 +192,12 @@ try {
 // Windsurf sends { tool_info: { file_path } }.
 const filePath = input.tool_input?.file_path ?? input.file_path ?? input.tool_info?.file_path;
 
+// The exit code that hands this hook's stderr to the model. Claude Code shows
+// a PostToolUse hook's stderr to the model only on exit code 2; any other
+// non-zero code is a non-blocking error the model never sees. Other hosts
+// keep exit code 1.
+const REPORT_EXIT = input.tool_input !== undefined ? 2 : 1;
+
 if (typeof filePath !== "string" || path.extname(filePath) !== ".allium") {
   process.exit(0);
 }
@@ -231,17 +237,17 @@ try {
   });
   if (updateNotice) {
     process.stderr.write(updateNotice);
-    process.exit(1);
+    process.exit(REPORT_EXIT);
   }
 } catch (e) {
   if (e.code === "ENOENT") {
     // The allium binary isn't installed. Show the install notice once (per
     // machine, or per project if the cache dir isn't writable); exit non-zero
     // only when we actually emitted it so the model sees it.
-    process.exit(showInstallNoticeOnce(projectRoot) ? 1 : 0);
+    process.exit(showInstallNoticeOnce(projectRoot) ? REPORT_EXIT : 0);
   }
-  // Write checker diagnostics to stderr — the hook framework
-  // surfaces stderr to the model on non-zero exit.
+  // Write checker diagnostics to stderr, which the host shows to the model
+  // on REPORT_EXIT.
   const output = (e.stderr || "") + (e.stdout || "");
   if (output) {
     process.stderr.write(output);
@@ -249,5 +255,5 @@ try {
   if (updateNotice) {
     process.stderr.write((output ? "\n" : "") + updateNotice);
   }
-  process.exit(1);
+  process.exit(REPORT_EXIT);
 }
