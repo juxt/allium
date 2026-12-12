@@ -134,9 +134,9 @@ assert(
 
 const invalidResult = run({ tool_input: { file_path: invalidFile } }, claudeEnv);
 assert(
-  "invalid file reaches checker (exit 1)",
+  "invalid file reaches checker (exit 2)",
   invalidResult.status,
-  1,
+  2,
 );
 
 assert(
@@ -270,19 +270,19 @@ console.log("\nFormat precedence:");
 assert(
   "tool_input.file_path wins over top-level file_path",
   run({ tool_input: { file_path: invalidFile }, file_path: validFile, workspace_roots: [projectRoot] }, claudeEnv).status,
-  1,
+  2,
 );
 
 assert(
   "tool_input.file_path wins over tool_info.file_path",
   run({ tool_input: { file_path: invalidFile }, tool_info: { file_path: validFile } }, claudeEnv).status,
-  1,
+  2,
 );
 
 assert(
   "top-level file_path used when tool_input has no file_path",
   run({ tool_input: {}, file_path: invalidFile, workspace_roots: [projectRoot] }).status,
-  1,
+  2,
 );
 
 assert(
@@ -688,7 +688,7 @@ const noticeCache = mkdtempSync(path.join(tmpdir(), "allium-hook-cache-"));
 const noticeEnv = { CLAUDE_PROJECT_ROOT: projectRoot, XDG_CACHE_HOME: noticeCache };
 
 const firstNotice = runNoCli({ tool_input: { file_path: validFile } }, noticeEnv);
-assert("first edit with no CLI surfaces notice (exit 1)", firstNotice.status, 1);
+assert("first edit with no CLI surfaces notice (exit 2)", firstNotice.status, 2);
 assert("notice tells the model to install the CLI", /install/i.test(firstNotice.stderr), true);
 assert(
   "notice carries a concrete install command",
@@ -711,7 +711,7 @@ const freshNotice = runNoCli(
   { tool_input: { file_path: validFile } },
   { CLAUDE_PROJECT_ROOT: projectRoot, XDG_CACHE_HOME: freshCache },
 );
-assert("notice shows again under a fresh cache (exit 1)", freshNotice.status, 1);
+assert("notice shows again under a fresh cache (exit 2)", freshNotice.status, 2);
 
 // Scope: the notice must NOT leak onto non-spec edits even when the CLI is
 // absent — those exit early, before the checker is ever invoked.
@@ -746,7 +746,7 @@ writeFileSync(fallbackFile, "-- allium: 3\n");
 const fallbackEnv = { CLAUDE_PROJECT_ROOT: fallbackProject, XDG_CACHE_HOME: blockedCache };
 
 const fb1 = runNoCli({ tool_input: { file_path: fallbackFile } }, fallbackEnv);
-assert("notice shown when cache unwritable, via project fallback (exit 1)", fb1.status, 1);
+assert("notice shown when cache unwritable, via project fallback (exit 2)", fb1.status, 2);
 assert(
   "fallback notice names the project marker file",
   /\.allium-cli-notice-shown/.test(fb1.stderr),
@@ -777,7 +777,7 @@ const runningAsRoot = typeof process.getuid === "function" && process.getuid() =
 if (!runningAsRoot) {
   const roEnv = { CLAUDE_PROJECT_ROOT: roProject, XDG_CACHE_HOME: blockedCache };
   const ro1 = runNoCli({ tool_input: { file_path: roFile } }, roEnv);
-  assert("notice shown when neither marker can be saved (exit 1)", ro1.status, 1);
+  assert("notice shown when neither marker can be saved (exit 2)", ro1.status, 2);
   assert(
     "both-unwritable notice tells the user it couldn't be saved",
     /could NOT be saved/.test(ro1.stderr),
@@ -789,7 +789,7 @@ if (!runningAsRoot) {
     true,
   );
   const ro2 = runNoCli({ tool_input: { file_path: roFile } }, roEnv);
-  assert("both-unwritable notice re-fires (exit 1)", ro2.status, 1);
+  assert("both-unwritable notice re-fires (exit 2)", ro2.status, 2);
 }
 chmodSync(roProject, 0o700);
 
@@ -835,7 +835,7 @@ function runWithCli(cliDir, cache) {
 const oldCli = fakeCli("3.5.3");
 const oldCache = mkdtempSync(path.join(tmpdir(), "allium-hook-cache-"));
 const old1 = runWithCli(oldCli, oldCache);
-assert("older CLI surfaces the update notice (exit 1)", old1.status, 1);
+assert("older CLI surfaces the update notice (exit 2)", old1.status, 2);
 assert("notice names the installed version", old1.stderr.includes("version 3.5.3"), true);
 assert("notice names the version the skills expect", old1.stderr.includes(`expect ${minimumVersion} or later`), true);
 assert("notice carries an update command", /brew upgrade allium|cargo install allium-cli/.test(old1.stderr), true);
@@ -847,7 +847,7 @@ assert("later edit emits nothing", old2.stderr, "");
 const failingOldCli = fakeCli("3.5.3", 1);
 const failingCache = mkdtempSync(path.join(tmpdir(), "allium-hook-cache-"));
 const fail1 = runWithCli(failingOldCli, failingCache);
-assert("older CLI with findings exits 1", fail1.status, 1);
+assert("older CLI with findings exits 2", fail1.status, 2);
 assert("findings are still reported", fail1.stderr.includes("fake finding"), true);
 assert("update notice follows the findings", fail1.stderr.indexOf("fake finding") < fail1.stderr.indexOf("expect "), true);
 
