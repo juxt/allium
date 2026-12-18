@@ -17,12 +17,14 @@ The skills work without the CLI, falling back to the language reference, but ins
 Install via [Homebrew](https://brew.sh/) or [crates.io](https://crates.io/crates/allium-cli):
 
 ```
-brew tap juxt/allium && brew install allium
+brew trust juxt/allium && brew tap juxt/allium && brew install allium
 ```
 
 ```
 cargo install allium-cli
 ```
+
+After installing the CLI, you might need to restart Claude CLI before Allium CLI becomes available to Claude Code.
 
 See the [allium-tools repo](https://github.com/juxt/allium-tools) for details.
 
