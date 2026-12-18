@@ -97,6 +97,8 @@ codex plugin add allium@juxt-plugins
 npx skills add juxt/allium
 ```
 
+In Cursor, turn on automatic verification with the [Cursor edit hook](editors/cursor/README.md).
+
 **GitHub Copilot** reads skills and agents from the repository automatically. No installation needed.
 
 **Other editors:** If your editor doesn't read from `.agents/skills/`, symlink the installed skills into wherever it does look (e.g. `ln -s .agents/skills/allium .continue/rules/allium`, or `mklink /J` on Windows). Use a symlink rather than copying; the skill files contain relative links to reference material that a copy would break.
@@ -127,7 +129,7 @@ Allium reaches a harness through up to four layers. Harnesses differ in how many
 | JetBrains (Junie) | ✓ | — | recipe | manual | `npx skills` |
 | Any other skills or `AGENTS.md` reader (Continue, Cline, Zed, Gemini CLI, opencode, Amp, Kilo Code, Factory, …) | ✓ | — | git hook | manual | `npx skills` |
 
-**recipe** means we ship an editor-specific config you turn on once: Cursor and Windsurf edit hooks, Aider's `lint-cmd`, or a JetBrains File Watcher. **git hook** means verification runs through the harness-agnostic [pre-commit hook](.pre-commit-hooks.yaml) or a manual `allium check`, rather than live in the loop. **manual** LSP means the `allium-lsp` server works with the editor's language client, but you wire it up yourself. Only the Claude Code plugin does that for you.
+**recipe** means we ship an editor-specific config you turn on once: Cursor ([setup](editors/cursor/README.md)) and Windsurf edit hooks, Aider's `lint-cmd`, or a JetBrains File Watcher. **git hook** means verification runs through the harness-agnostic [pre-commit hook](.pre-commit-hooks.yaml) or a manual `allium check`, rather than live in the loop. **manual** LSP means the `allium-lsp` server works with the editor's language client, but you wire it up yourself. Only the Claude Code plugin does that for you.
 
 Claude Code is the reference harness. It uses every layer, and we test against it first. Everything else runs the same skills. The differences are in verification and live diagnostics, not in the language or the workflows.
 
