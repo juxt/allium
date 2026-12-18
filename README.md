@@ -30,7 +30,7 @@ See the [allium-tools repo](https://github.com/juxt/allium-tools) for details.
 
 ## How it works
 
-You keep a `.allium` file alongside your code, setting out what the system should do rather than how it does it. It contains entities, which describe the things in the system and their shape, and rules. Each rule has three parts: a _when_ that names the triggering event, a _requires_ that lists the preconditions, and an _ensures_ that states the outcomes. The spec and the code are two representations of the same system, one behavioural and one concrete, and much of the value comes from comparing them against each other, and against the tests that connect them. Because the behaviour is written as structure rather than prose, contradictions show up on their own: two rules with incompatible preconditions expose the conflict without a powerful model having to notice it.
+You keep a `.allium` file alongside your code, setting out what the system should do rather than how it does it. It contains entities, which describe the things in the system and their shape, and rules. Each rule has three parts: a *when* that names the triggering event, a *requires* that lists the preconditions, and an *ensures* that states the outcomes. The spec and the code are two representations of the same system, one behavioural and one concrete, and much of the value comes from comparing them against each other, and against the tests that connect them. Because the behaviour is written as structure rather than prose, contradictions show up on their own: two rules with incompatible preconditions expose the conflict without a powerful model having to notice it.
 
 Two directions feed the spec, and a loop keeps it, the tests and the code in agreement:
 
@@ -49,7 +49,7 @@ Two directions feed the spec, and a loop keeps it, the tests and the code in agr
 
 ## The Allium loop
 
-Agentic coding runs as a loop. The agent gathers context, takes action, verifies the result and repeats until the goal is met. Verification is the phase that decides quality, because the loop needs a signal it can trust to tell _green_ from _done_. Allium is built for that loop and takes on its hardest parts: a verification signal at the level of behaviour, and context that doesn't drift between sessions.
+Agentic coding runs as a loop. The agent gathers context, takes action, verifies the result and repeats until the goal is met. Verification is the phase that decides quality, because the loop needs a signal it can trust to tell *green* from *done*. Allium is built for that loop and takes on its hardest parts: a verification signal at the level of behaviour, and context that doesn't drift between sessions.
 
 ```
    gather context ───▶ take action ──────▶ verify ─────────▶ repeat
@@ -116,16 +116,16 @@ Allium reaches a harness through up to four layers. Harnesses differ in how many
 - **Automatic verification.** A post-edit hook runs `allium check` and feeds the results back in the same turn. This needs an edit hook.
 - **Live diagnostics.** The [`allium-lsp`](https://github.com/juxt/allium-tools) language server, for go-to-definition, hover and inline errors. This needs an LSP client.
 
-| Harness                                                                                                         | Skills | Agents | Auto-verify |  LSP   | Install      |
-| --------------------------------------------------------------------------------------------------------------- | :----: | :----: | :---------: | :----: | ------------ |
-| Claude Code                                                                                                     |   ✓    |   ✓    |      ✓      |   ✓    | Plugin       |
-| Codex                                                                                                           |   ✓    |   —    |  git hook   | manual | Plugin       |
-| GitHub Copilot (agent mode)                                                                                     |   ✓    |   ✓    |  git hook   |   —    | Reads repo   |
-| Cursor                                                                                                          |   ✓    |   —    |   recipe    |   —    | `npx skills` |
-| Windsurf                                                                                                        |   ✓    |   —    |   recipe    |   —    | `npx skills` |
-| Aider                                                                                                           |   ✓    |   —    |   recipe    |   —    | `npx skills` |
-| JetBrains (Junie)                                                                                               |   ✓    |   —    |   recipe    | manual | `npx skills` |
-| Any other skills or `AGENTS.md` reader (Continue, Cline, Zed, Gemini CLI, opencode, Amp, Kilo Code, Factory, …) |   ✓    |   —    |  git hook   | manual | `npx skills` |
+| Harness | Skills | Agents | Auto-verify | LSP | Install |
+|---|:---:|:---:|:---:|:---:|---|
+| Claude Code | ✓ | ✓ | ✓ | ✓ | Plugin |
+| Codex | ✓ | — | git hook | manual | Plugin |
+| GitHub Copilot (agent mode) | ✓ | ✓ | git hook | — | Reads repo |
+| Cursor | ✓ | — | recipe | — | `npx skills` |
+| Windsurf | ✓ | — | recipe | — | `npx skills` |
+| Aider | ✓ | — | recipe | — | `npx skills` |
+| JetBrains (Junie) | ✓ | — | recipe | manual | `npx skills` |
+| Any other skills or `AGENTS.md` reader (Continue, Cline, Zed, Gemini CLI, opencode, Amp, Kilo Code, Factory, …) | ✓ | — | git hook | manual | `npx skills` |
 
 **recipe** means we ship an editor-specific config you turn on once: Cursor and Windsurf edit hooks, Aider's `lint-cmd`, or a JetBrains File Watcher. **git hook** means verification runs through the harness-agnostic [pre-commit hook](.pre-commit-hooks.yaml) or a manual `allium check`, rather than live in the loop. **manual** LSP means the `allium-lsp` server works with the editor's language client, but you wire it up yourself. Only the Claude Code plugin does that for you.
 
@@ -150,14 +150,14 @@ How editors discover skills and agents is still settling, and we ship the most p
 
 Allium provides five skills, an entry point and two autonomous agents.
 
-| Skill                                                        | Purpose                                                                                                                                                                                                                 |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/allium <goal or prompt>`                                   | Entry point. Give it a goal and it drives the whole loop to convergence — gather context, take action, verify, repeat — running the other skills as phases; give it a single task and it routes you to the right skill. |
-| `/elicit <feature idea>` (or `/allium:elicit`)               | Build a spec through structured conversation.                                                                                                                                                                           |
-| `/distill <codebase area>` (or `/allium:distill`)            | Extract a spec from existing code.                                                                                                                                                                                      |
-| `/propagate <optional constraints>` (or `/allium:propagate`) | Generate tests from a spec.                                                                                                                                                                                             |
-| `/tend <optional constraints>` (or `/allium:tend`)           | Targeted changes to existing specs.                                                                                                                                                                                     |
-| `/weed <optional constraints>` (or `/allium:weed`)           | Find and fix divergences between spec and code.                                                                                                                                                                         |
+| Skill | Purpose |
+|---|---|
+| `/allium <goal or prompt>` | Entry point. Give it a goal and it drives the whole loop to convergence — gather context, take action, verify, repeat — running the other skills as phases; give it a single task and it routes you to the right skill. |
+| `/elicit <feature idea>` (or `/allium:elicit`) | Build a spec through structured conversation. |
+| `/distill <codebase area>` (or `/allium:distill`) | Extract a spec from existing code. |
+| `/propagate <optional constraints>` (or `/allium:propagate`) | Generate tests from a spec. |
+| `/tend <optional constraints>` (or `/allium:tend`) | Targeted changes to existing specs. |
+| `/weed <optional constraints>` (or `/allium:weed`) | Find and fix divergences between spec and code. |
 
 How skills appear depends on your editor. Some show the fully qualified form (`/allium:weed`), others show the short form (`/weed`), and some support both. If one form isn't recognised, try the other. The entry point is `/allium` — because its name matches the plugin, its fully qualified form is `/allium:allium` (the same `plugin:skill` rule as every other skill); either invokes it. Skills also auto-trigger when you open or edit `.allium` files.
 
@@ -167,7 +167,7 @@ For larger codebases, distillation and other ambitious tasks may need several pa
 
 ## Why not just point the LLM at the code?
 
-Within a session, meaning drifts: by prompt ten or twenty, the model is pattern-matching on its own outputs rather than the original intent. Across sessions, knowledge evaporates entirely. Modern LLMs navigate codebases effectively, but the limitation appears when you need to distinguish what the code _does_ from what it _should do_. Code captures implementation, including bugs and expedient decisions. The model treats all of it as intended behaviour.
+Within a session, meaning drifts: by prompt ten or twenty, the model is pattern-matching on its own outputs rather than the original intent. Across sessions, knowledge evaporates entirely. Modern LLMs navigate codebases effectively, but the limitation appears when you need to distinguish what the code *does* from what it *should do*. Code captures implementation, including bugs and expedient decisions. The model treats all of it as intended behaviour.
 
 Precise prompting helps, but precise prompting means specifying intent: which behaviours are deliberate, which constraints must be preserved. You end up writing descriptions of intent distributed across your prompts. Allium captures this in a form that persists. The next engineer, or the next model, or you next week, can understand what the system does and what it was meant to do.
 
@@ -176,7 +176,6 @@ Precise prompting helps, but precise prompting means specifying intent: which be
 Markdown provides no framework for surfacing ambiguities and contradictions. You can write "users must be authenticated" in one section and "guest checkout is supported" in another without the format highlighting the tension. Capable models may resolve such ambiguities silently in ways you didn't intend; weaker models may not recognise that alternatives existed.
 
 Allium's structure makes contradictions visible. When two rules have incompatible preconditions, the formal syntax exposes the conflict. The model doesn't need to be clever enough to spot the issue in prose; the structure does that work.
-
 ## Iterating on specifications
 
 The specification and the code evolve together. Writing and refining a behavioural model alongside implementation deepens your understanding of both the problem and your solution. Questions surface that you wouldn't have thought to ask; constraints emerge that only become visible when you try to formalise them.
@@ -271,13 +270,13 @@ A customer's account was suspended for a terms of service violation. They've app
 
 ---
 
-**_> A customer says they can't reset their password. Their account was suspended last month but they've appealed and we want to let them back in. Can you enable password reset for suspended users?_**
+***> A customer says they can't reset their password. Their account was suspended last month but they've appealed and we want to let them back in. Can you enable password reset for suspended users?***
 
 ✻ Your Allium requires `user.status in {active, locked}` for password resets. This user's status is `suspended`, so the reset is blocked by design. Reactivating through password reset would bypass your `AccountReinstated` rule, which requires admin approval and logs an audit trail.
 
 ✻ Should we reinstate the account through the existing admin flow first, then let them reset their password? Or create a new `AccountReinstatedViaAppeal` rule that combines both steps with the audit trail intact?
 
-**_> Reinstate through the admin flow first. The audit trail matters._**
+***> Reinstate through the admin flow first. The audit trail matters.***
 
 ---
 
@@ -289,13 +288,13 @@ A developer starts a new session days later, working on a different feature.
 
 ---
 
-**_> Add a free trial. New subscribers get their first month at no charge._**
+***> Add a free trial. New subscribers get their first month at no charge.***
 
 ✻ Your Allium has a constraint here. `SubscriptionCreated` ensures a payment is processed and `InvoiceGenerated` requires `invoice.amount > 0`. A free first month would need to bypass both.
 
 ✻ Should the trial skip invoice generation entirely, or create a zero-value invoice for the audit trail? And should the `PaymentMethod` still be captured upfront, or only when the trial converts?
 
-**_> Create a zero-value invoice and capture the payment method upfront._**
+***> Create a zero-value invoice and capture the payment method upfront.***
 
 ---
 
@@ -307,11 +306,11 @@ A developer asks for a feature and lets the loop run to convergence.
 
 ---
 
-**_> Add gift cards to checkout._**
+***> Add gift cards to checkout.***
 
 ✻ I'll capture this as a spec first (`/elicit`). One thing to pin down before building: can a gift card be combined with a promo code, or are they mutually exclusive?
 
-**_> Mutually exclusive._**
+***> Mutually exclusive.***
 
 ✻ Spec updated. Generated tests with `/propagate` and ran them — 4 new tests, all failing as expected (red). Implementing against them now.
 
