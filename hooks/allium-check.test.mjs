@@ -661,6 +661,83 @@ assert(
   0,
 );
 
+// --- use paths ---
+
+console.log("\nuse paths:");
+
+const importRoot = mkdtempSync(path.join(tmpdir(), "allium-hook-imports-"));
+
+function writeSpec(name, ...lines) {
+  const file = path.join(importRoot, name);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, ["-- allium: 3", "", ...lines, ""].join("\n"));
+  return file;
+}
+
+function edit(file) {
+  return run({ file_path: file, workspace_roots: [importRoot] });
+}
+
+// A spec that uses `type` from the file at `usePath` and has no findings of its own.
+function importing(usePath, type) {
+  return [
+    `use "${usePath}" as lib`,
+    `entity Order { total: lib/${type} }`,
+    "rule OrderShipped {",
+    "    when: order: Order.created",
+    "    ensures: OrderShipped(total: order.total)",
+    "}",
+  ];
+}
+
+writeSpec("shared/money.allium", "value Money { cents: Integer }");
+const importResult = edit(writeSpec("specs/shop.allium", ...importing("../shared/money.allium", "Money")));
+assert("use path to an existing file passes (exit 0)", importResult.status, 0);
+assert("use path to an existing file emits nothing", importResult.stderr, "");
+
+// Both files have an unused entity, so both have a finding.
+const noisyImport = writeSpec("shared/noisy.allium", "value Money { cents: Integer }", "entity UnusedImport { a: String }");
+assert("the imported file has a finding of its own", edit(noisyImport).stderr.includes("UnusedImport"), true);
+assert(
+  "findings in an imported file are ignored (exit 0)",
+  edit(writeSpec("specs/clean.allium", ...importing("../shared/noisy.allium", "Money"))).status,
+  0,
+);
+const ownFinding = edit(
+  writeSpec("specs/own.allium", ...importing("../shared/noisy.allium", "Money"), "entity UnusedLocal { a: String }"),
+);
+assert("findings in the edited file still reported (exit 1)", ownFinding.status, 1);
+assert("report names the edited file's finding", ownFinding.stderr.includes("UnusedLocal"), true);
+assert("report leaves out the imported file's finding", ownFinding.stderr.includes("UnusedImport"), false);
+
+// first -> second -> third -> first. Only third uses first's Money, so without
+// the whole chain the checker would call it unused.
+const cycleStart = writeSpec("cycle/first.allium", 'use "./second.allium" as second', "value Money { cents: Integer }");
+writeSpec("cycle/second.allium", 'use "./third.allium" as third');
+writeSpec("cycle/third.allium", ...importing("./first.allium", "Money"));
+const cycleResult = edit(cycleStart);
+assert("imports are followed transitively through a cycle (exit 0)", cycleResult.status, 0);
+assert("cycle emits nothing", cycleResult.stderr, "");
+
+const missingImport = edit(
+  writeSpec("specs/missing.allium", 'use "../shared/money.allium" as money', 'use "./gone.allium" as gone'),
+);
+assert("use path to a missing file still reported (exit 1)", missingImport.status, 1);
+assert("report names the missing file", missingImport.stderr.includes("./gone.allium"), true);
+assert("report leaves out the path that resolves", missingImport.stderr.includes("money.allium"), false);
+
+symlinkSync(outsideFile, path.join(importRoot, "specs", "linked.allium"));
+for (const [name, usePath] of [
+  ["outside the project", outsideFile],
+  ["to a symlink escaping the project", "./linked.allium"],
+]) {
+  assert(
+    `use path ${name} is not followed`,
+    edit(writeSpec("specs/escape.allium", `use "${usePath}" as outside`)).stderr.includes("allium.use.unresolvedPath"),
+    true,
+  );
+}
+
 // --- CLI missing: one-time install notice ---
 // Force the "binary not found" path by running with a PATH that contains no
 // allium, and an isolated XDG_CACHE_HOME so the per-machine marker is hermetic.
@@ -885,6 +962,7 @@ rmSync(prefixExtended, { recursive: true });
 rmSync(spacesDir, { recursive: true });
 rmSync(unicodeDir, { recursive: true });
 rmSync(rootAsFile, { recursive: true });
+rmSync(importRoot, { recursive: true });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

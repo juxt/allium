@@ -1,5 +1,5 @@
 import { execFileSync } from "child_process";
-import { realpathSync, statSync, existsSync, mkdirSync, writeFileSync } from "fs";
+import { realpathSync, statSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import path from "path";
 
@@ -176,6 +176,65 @@ function updateNoticeOnce() {
   ].join("\n") + "\n";
 }
 
+function rootContaining(file, roots) {
+  return roots.find((root) => file.startsWith(root + path.sep));
+}
+
+// The .allium files that `file` reaches through its `use` lines, directly or
+// through other imports. `allium check` resolves a `use` path only against the
+// files it is given, so these have to be passed along with the edited file. A
+// path that is missing or outside the project is left for the checker to report.
+function importsOf(file, roots) {
+  const files = new Set([file]);
+  // Files added during the loop are visited too, each one once.
+  for (const current of files) {
+    let source;
+    try {
+      source = readFileSync(current, "utf-8");
+    } catch {
+      continue;
+    }
+    for (const [, usePath] of source.matchAll(/^[ \t]*use\s+"([^"\n]+)"/gm)) {
+      if (path.extname(usePath) !== ".allium") continue;
+      try {
+        const target = realpathSync(path.resolve(path.dirname(current), usePath));
+        if (statSync(target).isFile() && rootContaining(target, roots)) files.add(target);
+      } catch {
+        // Skip missing files.
+      }
+    }
+  }
+  files.delete(file);
+  return [...files];
+}
+
+// Check `file` together with its imports. Throws like execFileSync when `file`
+// has findings, with only its own report in stdout. Findings in the imports are
+// ignored: they aren't about this edit.
+function checkSpec(file, imports) {
+  try {
+    execFileSync("allium", ["check", file, ...imports], {
+      encoding: "utf-8",
+      stdio: "pipe",
+    });
+  } catch (e) {
+    // The checker prints one indented JSON report per file.
+    for (const text of (e.stdout || "").split(/(?<=^\})\n/m)) {
+      let report;
+      try {
+        report = JSON.parse(text);
+      } catch {
+        continue;
+      }
+      if (report.spec_file !== file) continue;
+      if (report.diagnostics.every((d) => d.severity === "info")) return;
+      e.stdout = text + "\n";
+      break;
+    }
+    throw e;
+  }
+}
+
 let data = "";
 for await (const chunk of process.stdin) {
   data += chunk;
@@ -217,7 +276,7 @@ for (const r of roots) {
     // Skip unresolvable roots.
   }
 }
-const projectRoot = resolvedRoots.find((root) => resolved.startsWith(root + path.sep));
+const projectRoot = rootContaining(resolved, resolvedRoots);
 if (!projectRoot) {
   process.exit(0);
 }
@@ -225,10 +284,7 @@ if (!projectRoot) {
 const updateNotice = updateNoticeOnce();
 
 try {
-  execFileSync("allium", ["check", resolved], {
-    encoding: "utf-8",
-    stdio: "pipe",
-  });
+  checkSpec(resolved, importsOf(resolved, resolvedRoots));
   if (updateNotice) {
     process.stderr.write(updateNotice);
     process.exit(1);
